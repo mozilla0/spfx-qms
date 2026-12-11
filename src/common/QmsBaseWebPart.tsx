@@ -6,6 +6,7 @@ import { DisplayMode } from '@microsoft/sp-core-library';
 import { IPropertyPaneField, PropertyPaneTextField } from '@microsoft/sp-property-pane';
 import { QmsService } from './QmsService';
 import styles from './ui/Qms.module.scss';
+import { applyTokens, clearTokens, deriveTokens, ensureFontStylesheet, IQmsThemeFile } from './theme';
 import * as strings from 'QmsStrings';
 
 export interface IQmsBaseWebPartProps {
@@ -19,6 +20,9 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
   protected service!: QmsService;
   private _root: Root | undefined;
   private _themeProvider: ThemeProvider | undefined;
+  private _siteTheme: IReadonlyTheme | undefined;
+  private _themeFile: IQmsThemeFile | undefined;
+  private _unsubscribeTheme: (() => void) | undefined;
 
   protected abstract renderContent(): React.ReactElement;
 
@@ -26,11 +30,28 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
     await super.onInit();
     this.service = new QmsService(this.context, this.properties.siteUrl);
     this._themeProvider = this.context.serviceScope.consume(ThemeProvider.serviceKey);
-    this._applyTheme(this._themeProvider.tryGetTheme());
+    this._siteTheme = this._themeProvider.tryGetTheme();
+    this._applyTheme();
     this._themeProvider.themeChangedEvent.add(this, (args: ThemeChangedEventArgs) => {
-      this._applyTheme(args.theme);
+      this._siteTheme = args.theme;
+      this._applyTheme();
       this.render();
     });
+    this._unsubscribeTheme = QmsService.onThemeChanged(() => { this._loadThemeFile(true).catch(() => undefined); });
+    // Eigenes Farbschema der Site laden; bis dahin gilt das Site-Theme.
+    await this._loadThemeFile(false);
+  }
+
+  private async _loadThemeFile(force: boolean): Promise<void> {
+    try {
+      this._themeFile = await this.service.getThemeFile(force);
+    } catch {
+      this._themeFile = undefined;
+    }
+    this._applyTheme();
+    if (this._root) {
+      this.render();
+    }
   }
 
   public render(): void {
@@ -67,16 +88,28 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
   protected onPropertyPaneFieldChanged(propertyPath: string, oldValue: unknown, newValue: unknown): void {
     if (propertyPath === 'siteUrl' && oldValue !== newValue) {
       this.service = new QmsService(this.context, this.properties.siteUrl);
+      this._loadThemeFile(false).catch(() => undefined);
     }
     super.onPropertyPaneFieldChanged(propertyPath, oldValue, newValue);
   }
 
   protected onDispose(): void {
+    if (this._unsubscribeTheme) {
+      this._unsubscribeTheme();
+    }
     this._root?.unmount();
     this._root = undefined;
   }
 
-  private _applyTheme(theme: IReadonlyTheme | undefined): void {
+  private _applyTheme(): void {
+    clearTokens(this.domElement);
+    if (this._themeFile) {
+      // Eigenes Farbschema hat Vorrang vor dem Site-Theme.
+      applyTokens(this.domElement, deriveTokens(this._themeFile));
+      ensureFontStylesheet(this._themeFile.fontCssUrl);
+      return;
+    }
+    const theme: IReadonlyTheme | undefined = this._siteTheme;
     if (!theme) {
       return;
     }

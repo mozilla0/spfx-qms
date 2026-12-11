@@ -32,6 +32,32 @@ Buttons, Leer-/Lade-/Fehlerzustände und Icons.
 Der Prozess wird auf der Prozessseite über `?pid=` bestimmt – Element-ID **oder** Prozess-ID
 (z. B. `Prozess.aspx?pid=AUFTRAG`).
 
+## Farbschema (Theming)
+
+Standardmässig übernehmen alle QMS-Webparts die Farben des SharePoint-Site-Themes. Im Webpart
+**QMS Einrichtung → 4 · Farbschema** lässt sich pro Site ein eigenes Farbschema festlegen:
+
+- Hauptfarbe, dunkle Grundfarbe und Akzent – alle weiteren Töne (Hover, helle Flächen, Linien, Textfarben)
+  werden automatisch abgeleitet und können bei Bedarf einzeln überschrieben werden
+- Schrift (`font-family`) und optional ein Schrift-Stylesheet (https oder Site-Pfad, z. B. selbst gehostet in SiteAssets)
+- neutrale Vorlagen, Live-Vorschau, Kontrollprüfung nach WCAG, JSON-Import/-Export
+
+Gespeichert wird das Schema als `SiteAssets/qms-theme.json` der QMS-Site; alle Webparts lesen dieselbe Datei
+(auch solche auf anderen Sites, die per «QMS-Site» auf diese Site zeigen). Kundenspezifische Farben liegen
+damit nur auf der jeweiligen Site, nie im Code. Der Akzent wird nur auf der dunklen Grundfarbe eingesetzt
+(Auswahl in der Landkarte, aktive Tabs, Input/Output-Leiste).
+
+```json
+{
+  "name": "Beispiel",
+  "colors": { "primary": "#1f6fb2", "ink": "#142338", "accent": "#f5b83d" },
+  "fontFamily": "'Segoe UI', Arial, sans-serif"
+}
+```
+
+Optionale Farbschlüssel: `primaryStrong`, `primarySoft`, `primaryFaint`, `text`, `muted`, `surface`, `surfaceAlt`,
+`border`, `onPrimary`, `onInk`.
+
 ## Datenmodell (wird vom Webpart «QMS Einrichtung» angelegt)
 
 Interne Spaltennamen sind mit `Qms` präfixiert und haben fixe IDs – keine Kollision mit bestehenden Spalten.

@@ -21,6 +21,7 @@ import {
   QMS_TERMPROP_STYLE,
   QmsListKey
 } from './qmsSchema';
+import { IQmsThemeFile, parseThemeFile, QMS_THEME_FILE_NAME } from './theme';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type RawItem = Record<string, any>;
@@ -33,6 +34,7 @@ interface ICacheEntry {
 
 const CACHE_TTL_MS: number = 60 * 1000;
 const cache: Map<string, ICacheEntry> = new Map<string, ICacheEntry>();
+const themeListeners: (() => void)[] = [];
 
 interface ITermLabel { name: string; languageTag: string; isDefault: boolean; }
 interface ITermProperty { key: string; value: string; }
@@ -168,6 +170,49 @@ export class QmsService {
         style: guessStyle(label, index, choices.length)
       }));
     });
+  }
+
+  /** Eigenes Farbschema der Site (SiteAssets/qms-theme.json) oder undefined = Site-Theme. */
+  public getThemeFile(force?: boolean): Promise<IQmsThemeFile | undefined> {
+    return this._cached('theme', force, async () => {
+      try {
+        const json: unknown = await this._sp.web.getFileByServerRelativePath(this.themeFileUrl).getJSON();
+        const parsed = parseThemeFile(json);
+        return parsed.theme;
+      } catch {
+        return undefined; // keine Datei → Site-Theme
+      }
+    });
+  }
+
+  public get themeFileUrl(): string {
+    return `${this.webServerRelativeUrl.replace(/\/$/, '')}/SiteAssets/${QMS_THEME_FILE_NAME}`;
+  }
+
+  public async saveThemeFile(theme: IQmsThemeFile): Promise<void> {
+    const assets = await this._sp.web.lists.ensureSiteAssetsLibrary();
+    await assets.rootFolder.files.addUsingPath(QMS_THEME_FILE_NAME, JSON.stringify(theme, undefined, 2), { Overwrite: true });
+    cache.delete(`${this.webAbsoluteUrl}|theme`);
+    themeListeners.forEach(l => l());
+  }
+
+  public async deleteThemeFile(): Promise<void> {
+    try {
+      await this._sp.web.getFileByServerRelativePath(this.themeFileUrl).recycle();
+    } catch {
+      // bereits entfernt
+    }
+    cache.delete(`${this.webAbsoluteUrl}|theme`);
+    themeListeners.forEach(l => l());
+  }
+
+  /** Benachrichtigung, wenn das Farbschema auf dieser Seite gespeichert/zurückgesetzt wurde. */
+  public static onThemeChanged(listener: () => void): () => void {
+    themeListeners.push(listener);
+    return () => {
+      const i: number = themeListeners.indexOf(listener);
+      if (i >= 0) { themeListeners.splice(i, 1); }
+    };
   }
 
   public userPhotoUrl(email?: string): string | undefined {

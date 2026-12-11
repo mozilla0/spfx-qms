@@ -130,6 +130,48 @@ declare interface IQmsStrings {
   SubPaneDescription: string;
   SubSubtitle: string;
   SubTitle: string;
+  ThemeAccent: string;
+  ThemeAuto: string;
+  ThemeBorder: string;
+  ThemeCustom: string;
+  ThemeDiscard: string;
+  ThemeFewerColors: string;
+  ThemeFont: string;
+  ThemeFontCss: string;
+  ThemeInk: string;
+  ThemeJson: string;
+  ThemeJsonApply: string;
+  ThemeJsonHint: string;
+  ThemeJsonInvalid: string;
+  ThemeModeCustom: string;
+  ThemeModeCustomText: string;
+  ThemeModeSite: string;
+  ThemeModeSiteText: string;
+  ThemeMoreColors: string;
+  ThemeMuted: string;
+  ThemeName: string;
+  ThemeOnInk: string;
+  ThemeOnPrimary: string;
+  ThemePresets: string;
+  ThemePreview: string;
+  ThemePrimary: string;
+  ThemePrimaryFaint: string;
+  ThemePrimarySoft: string;
+  ThemePrimaryStrong: string;
+  ThemeResetDone: string;
+  ThemeSave: string;
+  ThemeSaveSite: string;
+  ThemeSaved: string;
+  ThemeStep: string;
+  ThemeSurface: string;
+  ThemeSurfaceAlt: string;
+  ThemeText: string;
+  ThemeUnsaved: string;
+  ThemeWarnAccent: string;
+  ThemeWarnOnInk: string;
+  ThemeWarnOnPrimary: string;
+  ThemeWarnPrimary: string;
+  ThemeWarnText: string;
 }
 
 declare module 'QmsStrings' {

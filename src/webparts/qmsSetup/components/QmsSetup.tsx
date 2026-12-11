@@ -7,6 +7,7 @@ import {
 } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './QmsSetup.module.scss';
+import { ThemeEditor } from './ThemeEditor';
 import * as strings from 'QmsStrings';
 
 export interface IQmsSetupProps {
@@ -149,6 +150,8 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
           <QmsButton variant="subtle" disabled={!!busy} onClick={() => setConfirmRemove(false)}>{strings.Cancel}</QmsButton>
         </div>
       )}
+
+      <ThemeEditor service={service} />
 
       {log.length > 0 && (
         <div className={styles.log} role="log" aria-live="polite">

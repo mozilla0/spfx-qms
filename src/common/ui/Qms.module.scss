@@ -20,6 +20,9 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   --qms-surface: var(--qms-theme-surface, #ffffff);
   --qms-surface-alt: var(--qms-theme-surface-alt, #f6f8fb);
   --qms-border: var(--qms-theme-border, #e3e8ef);
+  --qms-accent: var(--qms-theme-accent, var(--qms-primary));
+  --qms-on-primary: var(--qms-theme-on-primary, #ffffff);
+  --qms-on-ink: var(--qms-theme-on-ink, #ffffff);
   --qms-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 16px rgba(16, 24, 40, .06);
   --qms-shadow-hover: 0 2px 4px rgba(16, 24, 40, .06), 0 12px 28px rgba(16, 24, 40, .10);
   --qms-success: #0f7b4f;
@@ -31,7 +34,7 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   --qms-info: #5b4bc4;
   --qms-info-bg: #efedfc;
 
-  font-family: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  font-family: var(--qms-theme-font, 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif);
   color: var(--qms-text);
   font-size: 14px;
   line-height: 1.5;
@@ -136,8 +139,8 @@ $ease: cubic-bezier(.2, .8, .2, 1);
 .button_primary {
   background: var(--qms-primary);
   border-color: var(--qms-primary);
-  color: #fff;
-  &:hover { background: var(--qms-primary-strong); border-color: var(--qms-primary-strong); color: #fff; }
+  color: var(--qms-on-primary);
+  &:hover { background: var(--qms-primary-strong); border-color: var(--qms-primary-strong); color: var(--qms-on-primary); }
 }
 .button_subtle {
   border-color: transparent;

@@ -54,8 +54,9 @@
   gap: 6px;
   padding: 0 18px;
   border-radius: 12px;
-  background: var(--qms-primary);
-  color: #fff;
+  background: var(--qms-ink);
+  color: var(--qms-on-ink);
+  border-bottom: 3px solid var(--qms-accent);
   font-weight: 650;
   font-size: 13px;
   text-align: center;
