@@ -1,8 +1,10 @@
 # QMS Prozesslandkarte (SPFx)
 
-Qualitätsmanagementsystem für SharePoint Online. Die Prozesslandkarte entsteht automatisch aus den Stammdaten
-(Listen und Managed Metadata), Prozessdiagramme werden aus BPMN-SVG-Dateien dargestellt. Alle Webparts lesen
-direkt über die Listen-REST-API – **kein Suchindex**, Änderungen sind sofort sichtbar.
+Qualitäts- und Informationssicherheits-Managementsystem für SharePoint Online (ISO 9001, ISO/IEC 27001:2022).
+Die Prozesslandkarte entsteht automatisch aus den Stammdaten (Listen und Managed Metadata), Prozessdiagramme werden
+aus BPMN-SVG-Dateien dargestellt. Dazu kommen Freigabe-Workflow (Vier-Augen-Prinzip), Wiedervorlage,
+Lesebestätigungen und die ISMS-Register. Alle Webparts lesen direkt über die Listen-REST-API – **kein Suchindex**,
+Änderungen sind sofort sichtbar.
 
 <img width="1344" height="900" alt="image" src="https://github.com/user-attachments/assets/42b077cf-efc8-4067-9406-39ab008a7819" />
 <img width="1344" height="1898" alt="image" src="https://github.com/user-attachments/assets/486e1577-c090-4022-8a85-de0c8ec043c1" />
@@ -13,7 +15,7 @@ direkt über die Listen-REST-API – **kein Suchindex**, Änderungen sind sofort
 | SPFx | 1.24.1 (Heft-Build) |
 | Node | 22 LTS (`>=22.14 <23`) |
 | Abhängigkeiten | React 18, PnPjs 4.23 |
-| API-Berechtigungen | keine (nur SharePoint im Benutzerkontext) |
+| API-Berechtigungen | Microsoft Graph `Mail.Send` (delegiert, optional – für Benachrichtigungen) |
 
 ## Webparts (Gruppe «QMS» in der Toolbox)
 
@@ -23,8 +25,11 @@ direkt über die Listen-REST-API – **kein Suchindex**, Änderungen sind sofort
 | **QMS Prozess-Informationen** | Kopf der Prozessseite: Status, Version, Brotkrumen, Eigner, Rolle inkl. Rolleninhaber, Gültigkeit, Überprüfung (überfällig-Hinweis), Normbezug, Input → Prozess → Output, Kennzahlen. |
 | **QMS Prozessdiagramm (BPMN)** | Lädt das SVG des Prozesses, entfernt aktive Inhalte, Zoom/Verschieben/Vollbild/Tastatur. Aktivitäten, deren Beschriftung einem Prozess entspricht, werden **automatisch klickbar** (auch mehrzeilig, z. B. «Kreditkarten- / buchungen erfassen»). Mehrere Diagramme → Tabs. |
 | **QMS Sub-Prozesse** | Unterprozesse über «Übergeordneter Prozess», nummeriert nach Reihenfolge. |
-| **QMS Prozessdokumente** | Dokumente des Prozesses, gruppiert nach Dokumenttyp, mit Freigabestatus und Filter «Nur freigegebene». |
-| **QMS Einrichtung** | Prüft und erstellt Listen, Spalten, Term Set, Beispieldaten und Seiten (idempotent). |
+| **QMS Prozessdokumente** | Dokumente des Prozesses, gruppiert nach Dokumenttyp, mit Freigabestatus, Ausgecheckt-Hinweis, überfälliger Prüfung, Lesebestätigung und Freigabe-Workflow je Dokument. |
+| **QMS Cockpit** | Kennzahlen (überfällig, offene Freigaben und Massnahmen, Umsetzung SoA, hohe Risiken, Vorfälle, Lesebestätigungsquote, nächstes Audit), fällige Termine und offene Freigaben. |
+| **QMS Meine Aufgaben** | Persönlich: Freigaben entscheiden, Pflichtdokumente bestätigen, fällige Termine, eigene Anträge zurückziehen. |
+| **QMS Register** | ISMS-Register mit Reitern oder fest auf ein Register: Suche, Statusfilter, Sortierung, CSV-Export, Risikomatrix 5×5 (Brutto/Netto), SoA-Umsetzungsgrad je Thema, Lesebestätigungs-Report. `?register=risks&filter=overdue` wählt vor. |
+| **QMS Einrichtung** | Prüft und erstellt Listen, Spalten, Term Set, SoA-Grunddaten, Seiten und Navigation (idempotent), Farbschema, Demodaten, Erinnerungen. |
 
 Alle Webparts nutzen dasselbe Design-System (`src/common/ui`): Farben aus dem Site-Theme, gleiche Karten, Chips,
 Buttons, Leer-/Lade-/Fehlerzustände und Icons.
@@ -58,6 +63,53 @@ damit nur auf der jeweiligen Site, nie im Code. Der Akzent wird nur auf der dunk
 Optionale Farbschlüssel: `primaryStrong`, `primarySoft`, `primaryFaint`, `text`, `muted`, `surface`, `surfaceAlt`,
 `border`, `onPrimary`, `onInk`.
 
+## Freigabe-Workflow, Versionen und Wiedervorlage
+
+- **Freigabe (Vier-Augen-Prinzip):** Prozesse (Webpart «Prozess-Informationen») und Dokumente («Prozessdokumente»)
+  werden zur Freigabe eingereicht. Genehmigen dürfen die Inhaber der zugeordneten Rolle, nie die antragstellende
+  Person selbst. Ablehnen verlangt einen Kommentar. Jeder Schritt steht in der Liste **QMS Freigaben**
+  (Freigabeprotokoll, auch als Register sichtbar).
+- **Dokumente:** Einreichen veröffentlicht die Nebenversion zur Genehmigung (Inhaltsgenehmigung), Genehmigen macht
+  daraus die Hauptversion und setzt das nächste Prüfdatum (Intervall in Monaten, Standard 12). Wer genehmigt, braucht
+  das Recht «Elemente genehmigen» (Gruppe «Genehmigende» o. ä.).
+- **Prozesse:** Status «In Prüfung» → «Freigegeben» bzw. zurück auf «Entwurf»; «Freigegeben durch/am» und die nächste
+  Überprüfung werden gesetzt. Die Liste ist versioniert, frühere Stände bleiben nachvollziehbar.
+- **Check-in/Check-out:** nicht erzwungen (verträgt sich schlecht mit Co-Authoring in Office). Ausgecheckte Dokumente
+  werden markiert und können nicht eingereicht werden. Nachvollziehbarkeit kommt aus Haupt-/Nebenversionen und
+  Inhaltsgenehmigung – Leser sehen nur freigegebene Hauptversionen.
+- **Wiedervorlage:** Prozesse, Dokumente und Register haben Prüf- bzw. Fälligkeitsdaten. Cockpit und «Meine Aufgaben»
+  zeigen Überfälliges und bald Fälliges. Mails versendet **QMS Einrichtung → Erinnerungen jetzt senden** (im Namen
+  der angemeldeten Person) oder täglich automatisch `scripts/Send-QmsReminders.ps1`.
+- **Lesebestätigung:** Dokumente mit «Lesebestätigung erforderlich» erscheinen bei allen Mitgliedern unter
+  «Zu lesen». Die Bestätigung gilt pro Hauptversion; nach einer neuen Freigabe ist sie erneut fällig.
+- **Mails:** über Microsoft Graph `Mail.Send` im Namen der angemeldeten Person. Ist die Berechtigung nicht genehmigt,
+  funktioniert der Workflow trotzdem, nur ohne Mail.
+
+### Empfehlungen für Audits
+
+- Liste **QMS Freigaben** und **QMS Lesebestätigungen**: Mitglieder nur «Hinzufügen», nicht «Bearbeiten/Löschen»
+  (eigene Berechtigungsstufe). Versionierung ist aktiv; manipulierbar bleibt clientseitig grundsätzlich alles, was
+  Benutzer schreiben dürfen – Änderungen sind aber über den Versionsverlauf sichtbar.
+- Aufbewahrungsrichtlinie (Microsoft Purview) auf die QMS-Site, damit Nachweise nicht endgültig gelöscht werden.
+- Überwachungsprotokoll (Audit-Log) im Tenant aktiv lassen.
+
+## ISMS-Register (ISO/IEC 27001)
+
+| Liste | Inhalt |
+|---|---|
+| QMS Informationswerte | Werte, Typ, Klassifizierung, Schutzbedarf (Vertraulichkeit, Integrität, Verfügbarkeit), Eigentümer/in |
+| QMS Risiken | Bedrohung, Wahrscheinlichkeit × Auswirkung (1–5), Behandlung, Massnahmen, Restrisiko, Prüfdatum |
+| QMS Anwendbarkeit (SoA) | alle 93 Massnahmen aus Anhang A (vorbefüllt), anwendbar, Begründung, Umsetzung, Nachweis |
+| QMS Massnahmen | Korrektur- und Verbesserungsmassnahmen aus Audit, Risiko, Vorfall, Review – mit Wirksamkeitsprüfung |
+| QMS Audits | interne Audits, Lieferanten- und Zertifizierungsaudits, geprüfte Prozesse, Ergebnis |
+| QMS Management-Reviews | Teilnehmende, Inputs, Beschlüsse |
+| QMS Lieferanten | Leistung, Kritikalität, Datenzugriff, Zertifikate, Bewertung, Prüfdatum |
+| QMS Sicherheitsvorfälle | Schweregrad, Kategorie, Datenschutzverletzung, Massnahmen, Lessons learned |
+| QMS Rechtliche Anforderungen | Gesetze, Verträge, Normen mit Erfüllungsgrad und Prüfdatum |
+| QMS Schulungen | Thema, Datum, Teilnehmende, Nachweis, nächste Durchführung |
+
+Die Titel der Anhang-A-Massnahmen sind eigene Kurzbezeichnungen; verbindlich ist der Normtext.
+
 ## Datenmodell (wird vom Webpart «QMS Einrichtung» angelegt)
 
 Interne Spaltennamen sind mit `Qms` präfixiert und haben fixe IDs – keine Kollision mit bestehenden Spalten.
@@ -69,8 +121,10 @@ Interne Spaltennamen sind mit `Qms` präfixiert und haben fixe IDs – keine Kol
 - **QMS Prozessgruppen** (`Lists/QmsProzessgruppen`): Prozesskategorie (MMS), Reihenfolge, verantwortliche Rolle, Beschreibung
 - **QMS Prozesse** (`Lists/QmsProzesse`): Prozess-ID, Beschreibung, Prozessgruppe, übergeordneter Prozess, Rolle,
   Prozesseigner, Reihenfolge, Status, Version, Gültig ab, nächste Überprüfung, Input, Output, Kennzahlen, Normbezug
-- **QMS Prozessdokumente** (`QmsProzessdokumente`): Prozess, Dokumenttyp (Diagramm, Anleitung, …), Rolle;
-  Haupt-/Nebenversionen und Inhaltsgenehmigung aktiv
+- **QMS Prozessdokumente** (`QmsProzessdokumente`): Prozess, Dokumenttyp (Diagramm, Anleitung, …), Rolle,
+  Verantwortlich, nächste Überprüfung, Intervall, Lesebestätigung erforderlich; Haupt-/Nebenversionen und
+  Inhaltsgenehmigung aktiv
+- **QMS Freigaben**, **QMS Lesebestätigungen** und die ISMS-Register (siehe oben); alle Listen versioniert
 
 ## Build & Deployment
 
@@ -91,7 +145,24 @@ Danach auf der QMS-Site:
 2. **QMS einrichten** – für Managed Metadata braucht es Term-Store-Admin-Rechte, alternativ eine bestehende
    Term-Set-ID eintragen oder den Modus «Auswahlspalte» wählen.
 3. Optional **Demodaten anlegen** (nur bei leerer Prozessgruppen-Liste), siehe unten.
-4. **Seiten erstellen** – legt `Prozesslandkarte.aspx` und `Prozess.aspx` mit allen Webparts an.
+4. **Seiten erstellen** – legt `Prozesslandkarte.aspx`, `Prozess.aspx`, `Cockpit.aspx` und `Register.aspx` an
+   und ergänzt die Navigation.
+5. Im SharePoint Admin Center → **API-Zugriff** die Anfrage für Microsoft Graph `Mail.Send` genehmigen
+   (oder `Approve-PnPTenantServicePrincipalPermissionRequest`).
+
+Bei einem Update von 1.x **QMS einrichten** erneut ausführen: neue Listen und Spalten werden ergänzt, bestehende
+Daten bleiben.
+
+### Tägliche Erinnerungen
+
+```powershell
+./scripts/Send-QmsReminders.ps1 -SiteUrl https://<tenant>.sharepoint.com/sites/qms -ClientId <app-id> `
+  -Tenant <tenant>.onmicrosoft.com -Thumbprint <thumbprint> -SenderMailbox qms@<domain> -HorizonDays 30 -WhatIf
+```
+
+App-Registrierung (Application): SharePoint `Sites.Selected` (Lesen auf der QMS-Site) und Graph `Mail.Send`,
+am besten per Exchange-Zugriffsrichtlinie auf das Absenderpostfach beschränkt. Ohne `-WhatIf` täglich per
+Azure Automation, Cron oder Aufgabenplanung ausführen.
 
 ## Demodaten
 
@@ -103,12 +174,16 @@ Fiktive Musterfirma (Handel/Produktion), definiert in `src/common/demo/demoData.
   einige Überprüfungstermine bewusst überfällig, mehrere Prozesse mit dem ausführenden Benutzer als Eigner
 - 5 BPMN-Diagramme (SVG, aus `bpmnBuilder.ts` erzeugt) mit klickbaren Sub-Prozessen:
   Kundenauftrag abwickeln, Reklamation bearbeiten, Interne Audits durchführen, Neue Mitarbeitende einführen, Offerte erstellen
-- 21 Dokumente (PDF und CSV) mit gemischtem Freigabestatus (freigegeben, ausstehend, Entwurf)
+- 24 Dokumente (PDF und CSV) mit gemischtem Freigabestatus, drei davon mit Lesebestätigungspflicht
+- Freigabeverlauf, zwei offene Freigaben zum Ausprobieren, eine Lesebestätigung
+- ISMS: 8 Informationswerte, 10 Risiken, 8 Massnahmen, 4 Audits, 2 Management-Reviews, 6 Lieferanten,
+  4 Sicherheitsvorfälle, 6 rechtliche Anforderungen, 4 Schulungen; Umsetzungsstand für 67 SoA-Massnahmen
+  (Termine relativ zum Anlagedatum, teils überfällig)
 
 Die Demodaten werden **nur auf Knopfdruck** angelegt. Der Code dafür (Daten, BPMN- und PDF-Generator) liegt in einem
 eigenen Chunk (`qms-demo`), der erst beim Klick nachgeladen wird – die Webparts für Leser laden ihn nie.
 Alle angelegten Elemente werden in `SiteAssets/qms-demodaten.json` protokolliert. **Demodaten entfernen** verschiebt
-genau diese Elemente in den Papierkorb; eigene Daten bleiben unberührt.
+genau diese Elemente in den Papierkorb und setzt die geänderten SoA-Einträge zurück; eigene Daten bleiben unberührt.
 
 ## BPMN-Diagramme
 

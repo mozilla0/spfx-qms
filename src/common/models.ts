@@ -58,6 +58,9 @@ export interface IQmsProcess {
   kpi?: string;
   normReference?: string;
   modified?: Date;
+  reviewInterval?: number;
+  approvedBy?: IQmsPerson;
+  approvedOn?: Date;
 }
 
 export enum QmsModerationStatus {
@@ -81,10 +84,59 @@ export interface IQmsDocument {
   editor?: string;
   moderationStatus?: QmsModerationStatus;
   uiVersion?: string;
+  owner?: IQmsPerson;
+  nextReview?: Date;
+  reviewInterval?: number;
+  requiresAck?: boolean;
+  checkedOutBy?: IQmsPerson;
 }
 
 export interface IQmsLandscape {
   categories: IQmsCategory[];
   groups: IQmsProcessGroup[];
   processes: IQmsProcess[];
+}
+
+export interface IQmsCurrentUser extends IQmsPerson {
+  loginName: string;
+}
+
+export type QmsApprovalStatus = 'Ausstehend' | 'Genehmigt' | 'Abgelehnt' | 'Zurückgezogen';
+export type QmsApprovalTarget = 'Prozess' | 'Dokument';
+
+export interface IQmsApproval {
+  id: number;
+  title: string;
+  target: QmsApprovalTarget;
+  itemId: number;
+  itemUrl?: string;
+  version?: string;
+  status: QmsApprovalStatus;
+  requester?: IQmsPerson;
+  approvers: IQmsPerson[];
+  requestComment?: string;
+  decidedBy?: IQmsPerson;
+  decidedOn?: Date;
+  comment?: string;
+  created?: Date;
+}
+
+export interface IQmsAck {
+  id: number;
+  docId: number;
+  version: string;
+  user?: IQmsPerson;
+  date?: Date;
+}
+
+/** Fälliges Element für «Meine Aufgaben» und das Cockpit. */
+export interface IQmsDueItem {
+  kind: 'review' | 'approval' | 'ack' | 'action';
+  list: string;
+  title: string;
+  url: string;
+  due?: Date;
+  owner?: IQmsPerson;
+  meta?: string;
+  overdue: boolean;
 }

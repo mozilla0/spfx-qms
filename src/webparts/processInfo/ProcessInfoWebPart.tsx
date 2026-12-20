@@ -2,13 +2,14 @@ import * as React from 'react';
 import { Version } from '@microsoft/sp-core-library';
 import { IPropertyPaneConfiguration, PropertyPaneTextField, PropertyPaneToggle } from '@microsoft/sp-property-pane';
 import { IQmsBaseWebPartProps, QmsBaseWebPart } from '../../common/QmsBaseWebPart';
-import { defaultMapPageUrl } from '../../common/links';
+import { defaultCockpitPageUrl, defaultMapPageUrl } from '../../common/links';
 import { ProcessInfo } from './components/ProcessInfo';
 import * as strings from 'QmsStrings';
 
 export interface IProcessInfoWebPartProps extends IQmsBaseWebPartProps {
   mapPageUrl?: string;
   showRoleOwners: boolean;
+  showApproval: boolean;
 }
 
 export default class ProcessInfoWebPart extends QmsBaseWebPart<IProcessInfoWebPartProps> {
@@ -20,6 +21,8 @@ export default class ProcessInfoWebPart extends QmsBaseWebPart<IProcessInfoWebPa
         mapPageUrl={this.properties.mapPageUrl || defaultMapPageUrl(this.service.webAbsoluteUrl)}
         processPageUrl={window.location.href.split('?')[0]}
         showRoleOwners={this.properties.showRoleOwners !== false}
+        showApproval={this.properties.showApproval !== false}
+        tasksPageUrl={defaultCockpitPageUrl(this.service.webAbsoluteUrl)}
         isEditMode={this.isEditMode}
       />
     );
@@ -41,7 +44,8 @@ export default class ProcessInfoWebPart extends QmsBaseWebPart<IProcessInfoWebPa
               label: strings.PropMapPageUrl,
               placeholder: defaultMapPageUrl(this.service.currentWebUrl)
             }),
-            PropertyPaneToggle('showRoleOwners', { label: strings.PropShowRoleOwners, onText: strings.On, offText: strings.Off })
+            PropertyPaneToggle('showRoleOwners', { label: strings.PropShowRoleOwners, onText: strings.On, offText: strings.Off }),
+            PropertyPaneToggle('showApproval', { label: strings.PropShowApproval, onText: strings.On, offText: strings.Off })
           ]
         }]
       }]

@@ -19,6 +19,9 @@ import {
 } from './qmsSchema';
 import { QMS_WEBPART_IDS } from './webpartIds';
 import { demoManifestUrl } from './demo/demoManifest';
+import { SOA_CONTROLS } from './soaControls';
+import '@pnp/sp/batching';
+import '@pnp/sp/navigation';
 
 export type QmsCategoryMode = 'taxonomy' | 'choice';
 
@@ -32,6 +35,7 @@ export interface IQmsProvisionOptions {
 
 export interface IQmsListStatus {
   key: QmsListKey;
+  area: 'qms' | 'workflow' | 'isms';
   title: string;
   url: string;
   exists: boolean;
@@ -73,7 +77,7 @@ export class QmsProvisioner {
     const result: IQmsListStatus[] = [];
     for (const def of QMS_LISTS) {
       const url: string = this._svc.listUrl(def.key);
-      const status: IQmsListStatus = { key: def.key, title: def.title, url, exists: false, missingFields: [] };
+      const status: IQmsListStatus = { key: def.key, area: def.area || 'qms', title: def.title, url, exists: false, missingFields: [] };
       try {
         const list: IList = this._svc.sp.web.getList(url);
         const fields: { InternalName: string; TypeAsString: string }[] =
@@ -109,6 +113,7 @@ export class QmsProvisioner {
         await this._ensureField(list, def, field, listIds, taxonomy, log);
       }
     }
+    await this._ensureSoaControls(log);
     QmsService.clearCache();
     log('Einrichtung abgeschlossen.', 'success');
   }
@@ -178,10 +183,69 @@ export class QmsProvisioner {
       await page.save(true);
       log('Seite «Prozesslandkarte.aspx» erstellt und veröffentlicht.', 'success');
     }
+    const cockpitPageAbs: string = `${this._svc.webAbsoluteUrl}/SitePages/Cockpit.aspx`;
+    const registerPageAbs: string = `${this._svc.webAbsoluteUrl}/SitePages/Register.aspx`;
+    if (await exists('Cockpit.aspx')) {
+      log('Seite «Cockpit.aspx» existiert bereits – unverändert.', 'warning');
+    } else {
+      const page: IClientsidePage = await CreateClientsidePage(sp.web, 'Cockpit', 'Cockpit', 'Home');
+      page.addSection().addControl(part(QMS_WEBPART_IDS.cockpit, { title: 'QMS Cockpit', horizonDays: 30, registerPageUrl: registerPageAbs, processPageUrl: processPageAbs }));
+      page.addSection().addControl(part(QMS_WEBPART_IDS.tasks, { title: 'Meine Aufgaben', horizonDays: 30, processPageUrl: processPageAbs }));
+      await page.save(true);
+      log('Seite «Cockpit.aspx» (Kennzahlen und Meine Aufgaben) erstellt und veröffentlicht.', 'success');
+    }
+    if (await exists('Register.aspx')) {
+      log('Seite «Register.aspx» existiert bereits – unverändert.', 'warning');
+    } else {
+      const page: IClientsidePage = await CreateClientsidePage(sp.web, 'Register', 'Register', 'Home');
+      page.addSection().addControl(part(QMS_WEBPART_IDS.register, { title: 'ISMS-Register', register: 'all' }));
+      await page.save(true);
+      log('Seite «Register.aspx» (alle ISMS-Register) erstellt und veröffentlicht.', 'success');
+    }
+    await this._ensureNavigation([
+      ['Prozesslandkarte', mapPageAbs], ['Cockpit', cockpitPageAbs], ['Register', registerPageAbs]
+    ], log);
     return mapPageAbs;
   }
 
   // ---------------------------------------------------------------------------
+
+  /** Links in der Seitennavigation ergänzen (bestehende Einträge bleiben). */
+  private async _ensureNavigation(links: [string, string][], log: QmsLogger): Promise<void> {
+    try {
+      const nav = this._svc.sp.web.navigation.quicklaunch;
+      const existing: { Title: string; Url: string }[] = await nav.select('Title', 'Url')();
+      for (const [title, url] of links) {
+        const path: string = new URL(url).pathname.toLowerCase();
+        if (!existing.some(n => (n.Url || '').toLowerCase().indexOf(path) >= 0)) {
+          await nav.add(title, url);
+          log(`Navigation: «${title}» ergänzt.`, 'success');
+        }
+      }
+    } catch {
+      log('Navigation konnte nicht ergänzt werden (z. B. Hub-Navigation). Links bitte manuell setzen.', 'warning');
+    }
+  }
+
+  /** Füllt die Anwendbarkeitserklärung mit den 93 Massnahmen aus Anhang A, sofern sie leer ist. */
+  private async _ensureSoaControls(log: QmsLogger): Promise<void> {
+    const list: IList = this._svc.sp.web.getList(this._svc.listUrl('soa'));
+    const existing: { Id: number }[] = await list.items.select('Id').top(1)();
+    if (existing.length > 0) {
+      return;
+    }
+    // In Paketen à 40 Anfragen, damit kein Batch-Limit greift
+    for (let start = 0; start < SOA_CONTROLS.length; start += 40) {
+      const [batched, execute] = this._svc.sp.batched();
+      const target: IList = batched.web.getList(this._svc.listUrl('soa'));
+      SOA_CONTROLS.slice(start, start + 40).forEach(([id, theme, title]) => {
+        target.items.add({ Title: title, QmsControlId: id, QmsControlTheme: theme, QmsApplicable: 'Ja', QmsImplementation: 'Nicht umgesetzt' })
+          .catch(() => undefined);
+      });
+      await execute();
+    }
+    log(`Anwendbarkeitserklärung mit ${SOA_CONTROLS.length} Massnahmen aus Anhang A angelegt.`, 'success');
+  }
 
   private async _ensureList(def: IQmsListDef, log: QmsLogger): Promise<IList> {
     const sp = this._svc.sp;
@@ -198,13 +262,18 @@ export class QmsProvisioner {
       log(`Liste «${def.title}» erstellt.`, 'success');
     }
     if (def.enableApproval) {
+      // Bibliothek: Haupt-/Nebenversionen, Inhaltsgenehmigung, Entwürfe nur für Genehmigende sichtbar
       await list.update({
         EnableVersioning: true,
         EnableMinorVersions: true,
         EnableModeration: true,
-        MajorVersionLimit: 50,
+        MajorVersionLimit: 100,
+        MajorWithMinorVersionsLimit: 20,
         DraftVersionVisibility: 2
       });
+    } else {
+      // Alle Listen versioniert: jede Änderung bleibt nachvollziehbar (ISO 27001 Kap. 7.5.3)
+      await list.update({ EnableVersioning: true, MajorVersionLimit: 100 });
     }
     return list;
   }
@@ -237,7 +306,7 @@ export class QmsProvisioner {
     }
 
     const lookupId: string | undefined = field.lookupList ? listIds[field.lookupList] : undefined;
-    if (field.kind === 'Lookup' && !lookupId) {
+    if ((field.kind === 'Lookup' || field.kind === 'LookupMulti') && !lookupId) {
       log(`Spalte «${field.displayName}»: Zielliste fehlt – übersprungen.`, 'warning');
       return;
     }
@@ -359,6 +428,10 @@ export function buildFieldXml(
       return `<Field Type="UserMulti" ${base} Mult="TRUE" UserSelectionMode="PeopleOnly" UserSelectionScope="0" ShowField="ImnName" />`;
     case 'Lookup':
       return `<Field Type="Lookup" ${base} List="{${lookupListId}}" ShowField="Title" />`;
+    case 'LookupMulti':
+      return `<Field Type="LookupMulti" ${base} Mult="TRUE" List="{${lookupListId}}" ShowField="Title" />`;
+    case 'Boolean':
+      return `<Field Type="Boolean" ${base}><Default>${field.defaultValue === '1' ? '1' : '0'}</Default></Field>`;
     case 'Category':
       if (taxonomy) {
         return `<Field Type="TaxonomyFieldType" ${base} ShowField="Term1033" Mult="FALSE"><Customization><ArrayOfProperty>` +

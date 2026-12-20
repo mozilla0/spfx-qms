@@ -3,7 +3,7 @@
   "solution": {
     "name": "QMS Prozesslandkarte",
     "id": "28f373fc-eca9-4ac5-b7f7-18be4a72d20a",
-    "version": "1.2.0.0",
+    "version": "2.0.0.0",
     "includeClientSideAssets": true,
     "skipFeatureDeployment": true,
     "developer": {
@@ -18,7 +18,7 @@
         "default": "QMS mit Prozesslandkarte und BPMN-Viewer"
       },
       "longDescription": {
-        "default": "Qualit\u00e4tsmanagementsystem f\u00fcr SharePoint: Prozesslandkarte aus Stammdaten (Listen, Managed Metadata), BPMN-Prozessdiagramme aus SVG, Prozessinformationen, Sub-Prozesse und Prozessdokumente \u2013 ohne Abh\u00e4ngigkeit vom Suchindex. Inklusive automatischer Einrichtung der Listen und Spalten."
+        "default": "Qualit\u00e4ts- und Informationssicherheits-Managementsystem f\u00fcr SharePoint: Prozesslandkarte, BPMN-Diagramme aus SVG, Dokumentenlenkung mit Freigabe-Workflow (Vier-Augen-Prinzip), Wiedervorlage, Lesebest\u00e4tigungen sowie ISMS-Register (Risiken, Anwendbarkeitserkl\u00e4rung, Massnahmen, Audits, Management-Reviews, Informationswerte, Lieferanten, Sicherheitsvorf\u00e4lle, rechtliche Anforderungen, Schulungen) \u2013 ohne Abh\u00e4ngigkeit vom Suchindex."
       },
       "screenshotPaths": [],
       "videoUrl": "",
@@ -29,7 +29,13 @@
         "title": "QMS Prozesslandkarte",
         "description": "Webparts des QMS (Prozesslandkarte, BPMN-Viewer, Prozessseite, Einrichtung)",
         "id": "29fed8f8-1498-4c40-92f2-3694909ca951",
-        "version": "1.2.0.0"
+        "version": "2.0.0.0"
+      }
+    ],
+    "webApiPermissionRequests": [
+      {
+        "resource": "Microsoft Graph",
+        "scope": "Mail.Send"
       }
     ]
   },

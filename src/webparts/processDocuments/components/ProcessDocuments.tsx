@@ -1,6 +1,9 @@
 import * as React from 'react';
 import { QmsService } from '../../../common/QmsService';
-import { IQmsDocument, QmsModerationStatus } from '../../../common/models';
+import { IQmsAck, IQmsCurrentUser, IQmsDocument, QmsModerationStatus } from '../../../common/models';
+import { ApprovalPanel } from '../../../common/ui/ApprovalPanel';
+import { majorVersion, QmsWorkflow } from '../../../common/QmsWorkflow';
+import { isReleased } from '../../../common/qmsTasks';
 import {
   formatDate, moderationInfo, qmsStyles as styles, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsFileBadge, QmsSkeleton, useAsync
 } from '../../../common/ui/components';
@@ -17,14 +20,83 @@ export interface IProcessDocumentsProps {
   title?: string;
   hideDiagrams: boolean;
   groupByType: boolean;
+  showApproval: boolean;
+  tasksPageUrl?: string;
   isEditMode: boolean;
 }
+
+const DocumentRow: React.FC<{
+  doc: IQmsDocument;
+  service: QmsService;
+  workflow: QmsWorkflow;
+  me?: IQmsCurrentUser;
+  acks: IQmsAck[];
+  showApproval: boolean;
+  tasksPageUrl?: string;
+  onChanged: () => void;
+}> = ({ doc, service, workflow, me, acks, showApproval, tasksPageUrl, onChanged }) => {
+  const [open, setOpen] = React.useState<boolean>(false);
+  const [busy, setBusy] = React.useState<boolean>(false);
+  const approval = moderationInfo(doc.moderationStatus);
+  const overdue: boolean = !!doc.nextReview && doc.nextReview.getTime() < Date.now();
+  const needsAck: boolean = !!doc.requiresAck && isReleased(doc);
+  const acked: boolean = needsAck && !!me && acks.some(a => a.docId === doc.id && a.version === majorVersion(doc.uiVersion) && !!a.user && a.user.id === me.id);
+  const meta: string = [
+    doc.modified && strings.DocsModified.replace('{0}', formatDate(doc.modified)),
+    doc.editor,
+    doc.uiVersion && `v${doc.uiVersion}`,
+    doc.nextReview && strings.DocsReview.replace('{0}', formatDate(doc.nextReview))
+  ].filter(Boolean).join(' · ');
+
+  const acknowledge = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      await workflow.acknowledge(doc);
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={styles.docItem}>
+      <div className={styles.docLine}>
+        <a className={styles.docLink} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer">
+          <QmsFileBadge extension={doc.extension} />
+          <span className={styles.rowMain}>
+            <span className={styles.rowTitle}>{(doc.title || doc.name.replace(/\.[^.]+$/, '')).replace(/[-_]+/g, ' ')}</span>
+            <span className={styles.rowMeta}>{meta}</span>
+          </span>
+        </a>
+        <span className={styles.rowEnd}>
+          {doc.checkedOutBy && <QmsChip tone="info" title={strings.DocsCheckedOut.replace('{0}', doc.checkedOutBy.title)}><QmsIcon name="edit" size={12} />{doc.checkedOutBy.title}</QmsChip>}
+          {approval && approval.tone !== 'success' && <QmsChip tone={approval.tone} dot>{approval.label}</QmsChip>}
+          {overdue && <QmsChip tone="danger">{strings.InfoOverdue}</QmsChip>}
+          {needsAck && (acked
+            ? <QmsChip tone="success"><QmsIcon name="check" size={12} />{strings.AckDone}</QmsChip>
+            : <QmsButton variant="primary" icon="check" disabled={busy || !me} onClick={acknowledge}>{strings.AckConfirm}</QmsButton>)}
+          {showApproval && <QmsButton variant="subtle" icon="shield" title={strings.ApprovalTitle} onClick={() => setOpen(o => !o)} />}
+          <QmsButton variant="subtle" icon="external" title={strings.DocsOpen} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" />
+        </span>
+      </div>
+      {open && <ApprovalPanel service={service} subject={workflow.subjectForDocument(doc)} tasksPageUrl={tasksPageUrl} compact onChanged={onChanged} />}
+    </div>
+  );
+};
 
 export const ProcessDocuments: React.FC<IProcessDocumentsProps> = props => {
   const { service, pid } = props;
   const { process, error, loading, reload } = useProcess(service, pid);
   const docs = useAsync<IQmsDocument[]>(() => (process ? service.getDocuments(process.id) : Promise.resolve([])), [service, process && process.id]);
   const [approvedOnly, setApprovedOnly] = React.useState<boolean>(false);
+  const [ackTick, setAckTick] = React.useState<number>(0);
+  const context = useAsync<{ me: IQmsCurrentUser; acks: IQmsAck[] }>(async () => {
+    const me: IQmsCurrentUser = await service.getCurrentUser();
+    let acks: IQmsAck[] = [];
+    try { acks = await service.getAcks(ackTick > 0); } catch { /* Liste fehlt */ }
+    return { me, acks };
+  }, [service, ackTick]);
+  const workflow: QmsWorkflow = React.useMemo(() => new QmsWorkflow(service), [service]);
 
   const all: IQmsDocument[] = (docs.data || []).filter(d => !(props.hideDiagrams && d.docType === QMS_DIAGRAM_DOCTYPE && d.extension === 'svg'));
   const hasUnapproved: boolean = all.some(d => d.moderationStatus !== undefined && d.moderationStatus !== QmsModerationStatus.Approved);
@@ -66,27 +138,12 @@ export const ProcessDocuments: React.FC<IProcessDocumentsProps> = props => {
         <div key={group.label || 'all'} className={styles.group}>
           {group.label && <div className={styles.sectionLabel}>{group.label} <QmsChip>{group.items.length}</QmsChip></div>}
           <div className={styles.rows}>
-            {group.items.map(doc => {
-              const approval = moderationInfo(doc.moderationStatus);
-              const meta: string = [
-                doc.modified && strings.DocsModified.replace('{0}', formatDate(doc.modified)),
-                doc.editor,
-                doc.uiVersion && `v${doc.uiVersion}`
-              ].filter(Boolean).join(' · ');
-              return (
-                <a key={doc.id} className={styles.row} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer">
-                  <QmsFileBadge extension={doc.extension} />
-                  <span className={styles.rowMain}>
-                    <span className={styles.rowTitle}>{(doc.title || doc.name.replace(/\.[^.]+$/, '')).replace(/[-_]+/g, ' ')}</span>
-                    <span className={styles.rowMeta} style={{ display: 'block' }}>{meta}</span>
-                  </span>
-                  <span className={styles.rowEnd}>
-                    {approval && approval.tone !== 'success' && <QmsChip tone={approval.tone} dot>{approval.label}</QmsChip>}
-                    <QmsIcon name="external" size={15} />
-                  </span>
-                </a>
-              );
-            })}
+            {group.items.map(doc => (
+              <DocumentRow key={doc.id} doc={doc} service={service} workflow={workflow}
+                me={context.data && context.data.me} acks={context.data ? context.data.acks : []}
+                showApproval={props.showApproval} tasksPageUrl={props.tasksPageUrl}
+                onChanged={() => { service.invalidate('docs'); docs.reload(); setAckTick(t => t + 1); }} />
+            ))}
           </div>
         </div>
       ))}

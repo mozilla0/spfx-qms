@@ -30,3 +30,11 @@ export function normalizeLabel(value: string): string {
     .replace(/[\s ]+/g, ' ')
     .trim();
 }
+
+export function defaultCockpitPageUrl(webAbsoluteUrl: string): string {
+  return `${webAbsoluteUrl.replace(/\/$/, '')}/SitePages/Cockpit.aspx`;
+}
+
+export function defaultRegisterPageUrl(webAbsoluteUrl: string): string {
+  return `${webAbsoluteUrl.replace(/\/$/, '')}/SitePages/Register.aspx`;
+}

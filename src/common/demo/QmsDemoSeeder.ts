@@ -4,6 +4,8 @@ import { QmsService } from '../QmsService';
 import { IQmsCategory } from '../models';
 import type { QmsLogger } from '../QmsProvisioner';
 import { DEMO_GROUPS, DEMO_PROCESSES, DEMO_ROLES, DemoDocStatus } from './demoData';
+import { DEMO_ACTIONS, DEMO_ASSETS, DEMO_AUDITS, DEMO_INCIDENTS, DEMO_LEGAL, DEMO_RISKS, DEMO_SOA, DEMO_SUPPLIERS, DEMO_TRAININGS } from './demoIsms';
+import { QmsListKey } from '../qmsSchema';
 import { buildBpmnSvg } from './bpmnBuilder';
 import { buildDemoFile } from './demoDocuments';
 import { DEMO_MANIFEST_NAME, IDemoManifest } from './demoManifest';
@@ -43,7 +45,8 @@ export class QmsDemoSeeder {
       return c.key === c.label ? c.label : `${c.label}|${c.key};`;
     };
     const me: { Id: number } = await sp.web.currentUser.select('Id')();
-    const manifest: IDemoManifest = { created: new Date().toISOString(), roles: [], groups: [], processes: [], files: [] };
+    const manifest: IDemoManifest = { created: new Date().toISOString(), roles: [], groups: [], processes: [], files: [], items: {}, soa: [] };
+    const track = (key: string, id: number): void => { (manifest.items![key] = manifest.items![key] || []).push(id); };
 
     try {
       // Rollen
@@ -99,31 +102,79 @@ export class QmsDemoSeeder {
           QmsInput: p.input || null,
           QmsOutput: p.output || null,
           QmsKpi: p.kpi || null,
-          QmsNormReference: p.norm || null
+          QmsNormReference: p.norm || null,
+          QmsReviewInterval: 12,
+          QmsApprovedById: p.status === 'Freigegeben' ? me.Id : null,
+          QmsApprovedOn: p.status === 'Freigegeben' ? monthsFromNow(-2) : null
         });
         processIds[p.title] = item.Id;
         manifest.processes.push(item.Id);
       }
       log(`${DEMO_PROCESSES.length} Prozesse angelegt (davon ${DEMO_PROCESSES.filter(p => p.parent).length} Sub-Prozesse).`, 'success');
 
-      // Diagramme und Dokumente
+      // Diagramme und Dokumente (mit Verantwortlichen, Prüfdatum und Lesebestätigungspflicht)
       const libUrl: string = this._svc.listUrl('documents');
       let diagrams: number = 0;
       let documents: number = 0;
+      const docIds: Record<string, number> = {};
       for (const p of DEMO_PROCESSES) {
-        const meta: Record<string, unknown> = { QmsDocProcessId: processIds[p.title], QmsDocRoleId: roleIds[p.role] };
+        const meta: Record<string, unknown> = {
+          QmsDocProcessId: processIds[p.title],
+          QmsDocRoleId: roleIds[p.role],
+          QmsDocOwnerId: p.ownerIsCurrentUser ? me.Id : null,
+          QmsNextReview: monthsFromNow(p.reviewInMonths),
+          QmsReviewInterval: 12
+        };
         if (p.diagram) {
           const name: string = `${p.title.replace(/[\\/:*?"<>|#%]/g, '').replace(/\s+/g, '-')}.svg`;
-          manifest.files.push(await this._upload(libUrl, name, buildBpmnSvg(p.diagram), { ...meta, QmsDocType: 'Diagramm' }, 'approved'));
+          const up = await this._upload(libUrl, name, buildBpmnSvg(p.diagram), { ...meta, QmsDocType: 'Diagramm' }, 'approved');
+          manifest.files.push(up.url);
           diagrams++;
         }
         for (const doc of p.documents || []) {
           const file = buildDemoFile(p, doc);
-          manifest.files.push(await this._upload(libUrl, file.fileName, file.content, { ...meta, QmsDocType: doc.type }, doc.status));
+          const up = await this._upload(libUrl, file.fileName, file.content, { ...meta, QmsDocType: doc.type, QmsRequiresAck: !!doc.ack }, doc.status);
+          manifest.files.push(up.url);
+          docIds[doc.name] = up.id;
           documents++;
         }
       }
       log(`${diagrams} BPMN-Diagramme und ${documents} Dokumente hochgeladen (freigegeben, ausstehend und Entwurf gemischt).`, 'success');
+
+      // Freigabeverlauf, offene Freigaben zum Ausprobieren und eine Lesebestätigung
+      const approvals: IList = sp.web.getList(this._svc.listUrl('approvals'));
+      const processPage: string = `${this._svc.webAbsoluteUrl}/SitePages/Prozess.aspx`;
+      for (const p of DEMO_PROCESSES.filter(x => x.status === 'Freigegeben' && x.ownerIsCurrentUser)) {
+        const item: { Id: number } = await approvals.items.add({
+          Title: p.title, QmsApprovalTarget: 'Prozess', QmsApprovalItemId: processIds[p.title],
+          QmsApprovalItemUrl: `${processPage}?pid=${processIds[p.title]}`, QmsApprovalVersion: p.version, QmsApprovalStatus: 'Genehmigt',
+          QmsApprovalRequesterId: me.Id, QmsApprovalApproversId: [me.Id], QmsApprovalDecidedById: me.Id,
+          QmsApprovalDecidedOn: monthsFromNow(-2), QmsApprovalRequestComment: 'Jährliche Überprüfung (Demodaten)', QmsApprovalComment: 'Geprüft, keine Änderungen nötig.'
+        });
+        track('approvals', item.Id);
+      }
+      const pendingProcess: string = 'Bonität prüfen';
+      track('approvals', (await approvals.items.add({
+        Title: pendingProcess, QmsApprovalTarget: 'Prozess', QmsApprovalItemId: processIds[pendingProcess],
+        QmsApprovalItemUrl: `${processPage}?pid=${processIds[pendingProcess]}`, QmsApprovalVersion: '1.0', QmsApprovalStatus: 'Ausstehend',
+        QmsApprovalApproversId: [me.Id], QmsApprovalRequestComment: 'Neue Kreditlimiten ergänzt (Demodaten).'
+      })).Id);
+      const pendingDoc: string = 'Prozessbeschreibung Kundenauftrag';
+      if (docIds[pendingDoc]) {
+        track('approvals', (await approvals.items.add({
+          Title: pendingDoc, QmsApprovalTarget: 'Dokument', QmsApprovalItemId: docIds[pendingDoc], QmsApprovalVersion: '1.0',
+          QmsApprovalStatus: 'Ausstehend', QmsApprovalApproversId: [me.Id], QmsApprovalRequestComment: 'Bitte freigeben (Demodaten).'
+        })).Id);
+      }
+      const ackDoc: string = 'Richtlinie Dokumentenlenkung';
+      if (docIds[ackDoc]) {
+        track('acks', (await sp.web.getList(this._svc.listUrl('acks')).items.add({
+          Title: `${ackDoc} – Demodaten`, QmsAckDocId: docIds[ackDoc], QmsAckVersion: '1.0', QmsAckUserId: me.Id, QmsAckDate: new Date().toISOString()
+        })).Id);
+      }
+      log('Freigabeverlauf, zwei offene Freigaben und eine Lesebestätigung angelegt.', 'success');
+
+      await this._seedIsms(me.Id, processIds, track, manifest, log);
     } finally {
       // Auch bei einem Abbruch protokollieren, damit Teilbestände entfernt werden können.
       await this._writeManifest(manifest);
@@ -153,6 +204,30 @@ export class QmsDemoSeeder {
       }
     };
 
+    // Register und Workflow-Einträge (abhängige zuerst)
+    const order: string[] = ['acks', 'approvals', 'actions', 'risks', 'audits', 'reviews', 'assets', 'suppliers', 'incidents', 'legal', 'trainings'];
+    for (const key of order) {
+      const ids: number[] = (manifest.items || {})[key] || [];
+      const target: IList = sp.web.getList(this._svc.listUrl(key as QmsListKey));
+      for (const id of ids) {
+        await recycle(() => target.items.getById(id).recycle());
+      }
+    }
+    // Anwendbarkeitserklärung auf den Ausgangszustand zurücksetzen
+    const soaList: IList = sp.web.getList(this._svc.listUrl('soa'));
+    for (const id of manifest.soa || []) {
+      try {
+        await soaList.items.getById(id).update({
+          QmsApplicable: 'Ja', QmsImplementation: 'Nicht umgesetzt', QmsJustification: null, QmsEvidence: null, QmsOwnerId: null
+        });
+      } catch {
+        // Eintrag gelöscht
+      }
+    }
+    if ((manifest.items && Object.keys(manifest.items).length) || (manifest.soa && manifest.soa.length)) {
+      log('Register-Einträge entfernt und Anwendbarkeitserklärung zurückgesetzt.');
+    }
+
     for (const url of manifest.files) {
       await recycle(() => sp.web.getFileByServerRelativePath(url).recycle());
     }
@@ -178,6 +253,112 @@ export class QmsDemoSeeder {
 
   // ---------------------------------------------------------------------------
 
+  /** ISMS-Register und Umsetzungsstand der Anwendbarkeitserklärung. */
+  private async _seedIsms(
+    meId: number,
+    processIds: Record<string, number>,
+    track: (key: string, id: number) => void,
+    manifest: IDemoManifest,
+    log: QmsLogger
+  ): Promise<void> {
+    const sp = this._svc.sp;
+    const list = (key: QmsListKey): IList => sp.web.getList(this._svc.listUrl(key));
+    const day = (d: number): string => { const t: Date = new Date(); t.setDate(t.getDate() + d); t.setHours(12, 0, 0, 0); return t.toISOString(); };
+    const owner = (mine?: boolean): number | null => (mine ? meId : null);
+
+    const assetIds: Record<string, number> = {};
+    for (const a of DEMO_ASSETS) {
+      const item: { Id: number } = await list('assets').items.add({
+        Title: a.title, QmsAssetType: a.type, QmsClassification: a.classification, QmsConfidentiality: a.c, QmsIntegrity: a.i,
+        QmsAvailability: a.a, QmsLocation: a.location, QmsOwnerId: owner(a.me)
+      });
+      assetIds[a.title] = item.Id;
+      track('assets', item.Id);
+    }
+    const riskIds: Record<string, number> = {};
+    for (const r of DEMO_RISKS) {
+      const item: { Id: number } = await list('risks').items.add({
+        Title: r.title, QmsRiskAssetId: r.asset ? assetIds[r.asset] : null, QmsRiskProcessId: r.process ? processIds[r.process] || null : null,
+        QmsRiskThreat: r.threat, QmsLikelihood: r.l, QmsImpact: r.i, QmsTreatment: r.treatment, QmsControls: r.controls,
+        QmsResidualLikelihood: r.rl ?? null, QmsResidualImpact: r.ri ?? null, QmsRegisterStatus: r.status,
+        QmsNextReview: day(r.reviewDays), QmsOwnerId: owner(r.me)
+      });
+      riskIds[r.title] = item.Id;
+      track('risks', item.Id);
+    }
+    const auditIds: Record<string, number> = {};
+    for (const a of DEMO_AUDITS) {
+      const item: { Id: number } = await list('audits').items.add({
+        Title: a.title, QmsAuditType: a.type, QmsAuditDate: day(a.days), QmsRegisterStatus: a.status, QmsAuditScope: a.scope,
+        QmsAuditResult: a.result || null, QmsOwnerId: owner(a.me), QmsAuditProcessesId: a.processes.map(p => processIds[p]).filter(Boolean)
+      });
+      auditIds[a.title] = item.Id;
+      track('audits', item.Id);
+    }
+    for (const a of DEMO_ACTIONS) {
+      track('actions', (await list('actions').items.add({
+        Title: a.title, QmsActionSource: a.source, QmsActionType: a.type, QmsActionCause: a.cause || null, QmsDueDate: day(a.dueDays),
+        QmsRegisterStatus: a.status, QmsOwnerId: owner(a.me), QmsActionProcessId: a.process ? processIds[a.process] || null : null,
+        QmsActionRiskId: a.risk ? riskIds[a.risk] || null : null, QmsActionAuditId: a.audit ? auditIds[a.audit] || null : null
+      })).Id);
+    }
+    track('reviews', (await list('reviews').items.add({
+      Title: 'Management-Review 2026', QmsReviewDate: day(-120), QmsRegisterStatus: 'Protokoll freigegeben', QmsParticipantsId: [meId],
+      QmsReviewInputs: 'Auditergebnisse, Kennzahlen, Kundenzufriedenheit, Risikobewertung, Status Massnahmen',
+      QmsReviewDecisions: 'ISMS-Zertifizierung 2027 anstreben; Phishing-Simulation einführen; Lieferantenbewertung um Sicherheitsfragen erweitern.'
+    })).Id);
+    track('reviews', (await list('reviews').items.add({
+      Title: 'Management-Review 2027', QmsReviewDate: day(50), QmsRegisterStatus: 'Geplant', QmsParticipantsId: [meId]
+    })).Id);
+    for (const s of DEMO_SUPPLIERS) {
+      track('suppliers', (await list('suppliers').items.add({
+        Title: s.title, QmsSupplierService: s.service, QmsCriticality: s.criticality, QmsDataAccess: s.data, QmsCertifications: s.certs,
+        QmsSupplierRating: s.rating, QmsNextReview: day(s.reviewDays), QmsOwnerId: owner(s.me)
+      })).Id);
+    }
+    for (const i of DEMO_INCIDENTS) {
+      track('incidents', (await list('incidents').items.add({
+        Title: i.title, QmsIncidentDate: day(i.days), QmsSeverity: i.severity, QmsIncidentCategory: i.category, QmsDataBreach: i.breach,
+        QmsRegisterStatus: i.status, QmsIncidentDescription: i.description, QmsIncidentMeasures: i.measures || null,
+        QmsLessonsLearned: i.lessons || null, QmsOwnerId: owner(i.me)
+      })).Id);
+    }
+    for (const l of DEMO_LEGAL) {
+      track('legal', (await list('legal').items.add({
+        Title: l.title, QmsLegalSource: l.source, QmsLegalType: l.type, QmsLegalRequirement: l.requirement, QmsRegisterStatus: l.status,
+        QmsNextReview: day(l.reviewDays), QmsOwnerId: owner(l.me)
+      })).Id);
+    }
+    for (const t of DEMO_TRAININGS) {
+      track('trainings', (await list('trainings').items.add({
+        Title: t.title, QmsTrainingTopic: t.topic, QmsTrainingDate: day(t.days), QmsNextReview: day(t.nextDays), QmsEvidence: t.evidence,
+        QmsParticipantsId: [meId], QmsOwnerId: meId
+      })).Id);
+    }
+
+    // Umsetzungsstand der Anwendbarkeitserklärung (Einträge stammen aus der Einrichtung)
+    const soa: { Id: number; QmsControlId: string }[] = await list('soa').items.select('Id', 'QmsControlId').top(500)();
+    const na: Record<string, string> = {};
+    DEMO_SOA.notApplicable.forEach(([id, why]) => { na[id] = why; });
+    for (const row of soa) {
+      let update: Record<string, unknown> | undefined;
+      if (na[row.QmsControlId]) {
+        update = { QmsApplicable: 'Nein', QmsJustification: na[row.QmsControlId] };
+      } else if (DEMO_SOA.done.indexOf(row.QmsControlId) >= 0) {
+        update = { QmsImplementation: 'Umgesetzt', QmsJustification: 'Anforderung aus Risikobeurteilung und Kundenverträgen.', QmsOwnerId: meId };
+      } else if (DEMO_SOA.partial.indexOf(row.QmsControlId) >= 0) {
+        update = { QmsImplementation: 'Teilweise umgesetzt', QmsJustification: 'Anforderung aus Risikobeurteilung.' };
+      }
+      if (update) {
+        await list('soa').items.getById(row.Id).update(update);
+        manifest.soa!.push(row.Id);
+      }
+    }
+    log(`ISMS-Register befüllt: ${DEMO_ASSETS.length} Informationswerte, ${DEMO_RISKS.length} Risiken, ${DEMO_ACTIONS.length} Massnahmen, ` +
+      `${DEMO_AUDITS.length} Audits, 2 Reviews, ${DEMO_SUPPLIERS.length} Lieferanten, ${DEMO_INCIDENTS.length} Vorfälle, ` +
+      `${DEMO_LEGAL.length} Anforderungen, ${DEMO_TRAININGS.length} Schulungen; SoA-Umsetzung für ${manifest.soa!.length} Massnahmen gesetzt.`, 'success');
+  }
+
   private async _assetsFolder(): Promise<IFolder> {
     const list: IList = await this._svc.sp.web.lists.ensureSiteAssetsLibrary();
     return list.rootFolder;
@@ -194,11 +375,11 @@ export class QmsDemoSeeder {
     content: string | ArrayBuffer,
     metadata: Record<string, unknown>,
     status: DemoDocStatus
-  ): Promise<string> {
+  ): Promise<{ url: string; id: number }> {
     const sp = this._svc.sp;
     const info = await sp.web.getFolderByServerRelativePath(libUrl).files.addUsingPath(name, content, { Overwrite: true });
     const file = sp.web.getFileByServerRelativePath(info.ServerRelativeUrl);
-    const item = await file.getItem();
+    const item = await file.getItem<{ Id: number }>('Id');
     await item.update(metadata);
     if (status !== 'draft') {
       await file.publish('Demodaten');
@@ -206,7 +387,7 @@ export class QmsDemoSeeder {
         await file.approve('Demodaten');
       }
     }
-    return info.ServerRelativeUrl;
+    return { url: info.ServerRelativeUrl, id: item.Id };
   }
 }
 

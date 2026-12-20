@@ -1,0 +1,20 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
+  "id": "6e592ac4-a5e4-4847-a7f6-6542d75d1fac",
+  "alias": "QmsTasksWebPart",
+  "componentType": "WebPart",
+  "version": "*",
+  "manifestVersion": 2,
+  "requiresCustomScript": false,
+  "supportedHosts": ["SharePointWebPart", "SharePointFullPage", "TeamsTab"],
+  "supportsThemeVariants": true,
+  "supportsFullBleed": true,
+  "preconfiguredEntries": [{
+    "groupId": "246ba944-4fa8-4b39-95e9-de671dcea279",
+    "group": { "default": "QMS" },
+    "title": { "default": "QMS Meine Aufgaben" },
+    "description": { "default": "Persönliche Aufgaben: Freigaben entscheiden, Lesebestätigungen, fällige Überprüfungen und Massnahmen." },
+    "officeFabricIconFontName": "TaskManager",
+    "properties": { "title": "Meine Aufgaben", "horizonDays": 30 }
+  }]
+}

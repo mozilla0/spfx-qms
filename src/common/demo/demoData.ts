@@ -28,6 +28,8 @@ export interface IDemoDocument {
   type: 'Anleitung' | 'Dokumentation' | 'Formular' | 'Checkliste' | 'Vorlage' | 'Nachweis';
   format: 'pdf' | 'csv';
   status: DemoDocStatus;
+  /** Lesebestätigung erforderlich. */
+  ack?: boolean;
 }
 
 export interface IDemoProcess {
@@ -194,7 +196,10 @@ export const DEMO_PROCESSES: IDemoProcess[] = [
   { title: 'Strategie entwickeln', key: 'STRATEGIE', group: 'Strategie & Planung', role: 'Geschäftsleitung', status: 'Freigegeben', version: '2.0', reviewInMonths: 6, ownerIsCurrentUser: true,
     description: 'Mehrjahresstrategie und Jahresziele herleiten, abstimmen und kommunizieren.', norm: `${ISO} Kap. 4.1, 6.2`,
     input: 'Markt- und Wettbewerbsanalyse\nKundenfeedback\nErgebnisse Management-Review', output: 'Strategiepapier\nJahresziele je Bereich', kpi: 'Zielerreichungsgrad Jahresziele',
-    documents: [{ name: 'Leitfaden Strategieprozess', type: 'Anleitung', format: 'pdf', status: 'approved' }] },
+    documents: [
+      { name: 'Leitfaden Strategieprozess', type: 'Anleitung', format: 'pdf', status: 'approved' },
+      { name: 'Leitlinie Informationssicherheit', type: 'Dokumentation', format: 'pdf', status: 'approved', ack: true }
+    ] },
   { title: 'Budget erstellen', key: 'BUDGET', group: 'Strategie & Planung', role: 'Leiter/in Finanzen', status: 'In Prüfung', version: '1.1', reviewInMonths: 3,
     description: 'Jahresbudget aus den Zielen ableiten und durch die Geschäftsleitung freigeben lassen.', norm: `${ISO} Kap. 7.1`,
     input: 'Jahresziele\nIst-Zahlen Vorjahr', output: 'Freigegebenes Budget', kpi: 'Budgetabweichung < 5 %' },
@@ -214,7 +219,7 @@ export const DEMO_PROCESSES: IDemoProcess[] = [
   { title: 'Dokumente lenken', key: 'DOKUMENTE', group: 'Qualitätsmanagement', role: 'Qualitätsmanager/in', status: 'Freigegeben', version: '2.1', reviewInMonths: 8,
     description: 'Erstellung, Prüfung, Freigabe und Archivierung von QMS-Dokumenten.', norm: `${ISO} Kap. 7.5`,
     input: 'Neue oder geänderte Dokumente', output: 'Freigegebene Dokumente in der Bibliothek', kpi: 'Anteil überfälliger Dokumentprüfungen < 5 %',
-    documents: [{ name: 'Richtlinie Dokumentenlenkung', type: 'Anleitung', format: 'pdf', status: 'approved' }] },
+    documents: [{ name: 'Richtlinie Dokumentenlenkung', type: 'Anleitung', format: 'pdf', status: 'approved', ack: true }] },
   { title: 'Management-Review durchführen', key: 'REVIEW', group: 'Management-Review', role: 'Geschäftsleitung', status: 'Freigegeben', version: '1.3', reviewInMonths: 11, ownerIsCurrentUser: true,
     description: 'Jährliche Bewertung von Eignung, Angemessenheit und Wirksamkeit des QMS.', norm: `${ISO} Kap. 9.3`,
     input: 'Auditergebnisse\nKennzahlen\nKundenzufriedenheit\nStatus Massnahmen', output: 'Protokoll Management-Review\nBeschlüsse und Ziele',
@@ -299,7 +304,8 @@ export const DEMO_PROCESSES: IDemoProcess[] = [
     description: 'Tägliche Sicherungen kontrollieren und vierteljährlich Wiederherstellungstests durchführen.', norm: 'ISO/IEC 27001 A.8.13',
     kpi: 'Erfolgreiche Sicherungen > 99 %\nWiederherstellungstest pro Quartal' },
   { title: 'Berechtigungen überprüfen', key: 'BERECHTIGUNGEN', group: 'Informatik', role: 'IT-Verantwortliche/r', status: 'In Prüfung', version: '0.7', reviewInMonths: -1,
-    description: 'Halbjährliche Rezertifizierung der Zugriffsrechte durch die Linienvorgesetzten.' },
+    description: 'Halbjährliche Rezertifizierung der Zugriffsrechte durch die Linienvorgesetzten.',
+    documents: [{ name: 'Richtlinie Zugänge und Passwörter', type: 'Anleitung', format: 'pdf', status: 'approved', ack: true }] },
   { title: 'Anlagen instand halten', key: 'INSTANDHALTUNG', group: 'Infrastruktur', role: 'Leiter/in Produktion', status: 'Freigegeben', version: '1.4', reviewInMonths: 8,
     description: 'Wartungsplan führen, Wartungen durchführen und Störungen beheben.', norm: `${ISO} Kap. 7.1.3`,
     documents: [{ name: 'Wartungsplan Maschinen', type: 'Checkliste', format: 'csv', status: 'approved' }] },

@@ -27,6 +27,18 @@
         {
           "entrypoint": "./lib/webparts/qmsSetup/QmsSetupWebPart.js",
           "manifest": "./src/webparts/qmsSetup/QmsSetupWebPart.manifest.json"
+        },
+        {
+          "entrypoint": "./lib/webparts/qmsRegister/QmsRegisterWebPart.js",
+          "manifest": "./src/webparts/qmsRegister/QmsRegisterWebPart.manifest.json"
+        },
+        {
+          "entrypoint": "./lib/webparts/qmsCockpit/QmsCockpitWebPart.js",
+          "manifest": "./src/webparts/qmsCockpit/QmsCockpitWebPart.manifest.json"
+        },
+        {
+          "entrypoint": "./lib/webparts/qmsTasks/QmsTasksWebPart.js",
+          "manifest": "./src/webparts/qmsTasks/QmsTasksWebPart.manifest.json"
         }
       ]
     }

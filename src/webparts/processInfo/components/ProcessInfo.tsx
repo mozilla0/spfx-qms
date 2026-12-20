@@ -8,6 +8,8 @@ import { QmsIcon } from '../../../common/ui/QmsIcon';
 import { QmsNoProcess } from '../../../common/ui/QmsNoProcess';
 import { useProcess } from '../../../common/useProcess';
 import { processUrl, withParam } from '../../../common/links';
+import { ApprovalPanel } from '../../../common/ui/ApprovalPanel';
+import { QmsWorkflow } from '../../../common/QmsWorkflow';
 import styles from './ProcessInfo.module.scss';
 import * as strings from 'QmsStrings';
 
@@ -17,12 +19,15 @@ export interface IProcessInfoProps {
   mapPageUrl: string;
   processPageUrl: string;
   showRoleOwners: boolean;
+  showApproval: boolean;
+  tasksPageUrl?: string;
   isEditMode: boolean;
 }
 
 export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
   const { service, pid } = props;
   const { process, error, loading, reload } = useProcess(service, pid);
+  const workflow: QmsWorkflow = React.useMemo(() => new QmsWorkflow(service), [service]);
   const landscape = useAsync<IQmsLandscape>(() => service.getLandscape(), [service]);
   const roles = useAsync<IQmsRole[]>(() => (props.showRoleOwners ? service.getRoles() : Promise.resolve([])), [service, props.showRoleOwners]);
 
@@ -93,6 +98,9 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
         </QmsMeta>
         {process.normReference && <QmsMeta label={strings.FieldNorm}>{process.normReference}</QmsMeta>}
         <QmsMeta label={strings.FieldModified}>{formatDate(process.modified)}</QmsMeta>
+        {process.approvedBy && (
+          <QmsMeta label={strings.FieldApproved}>{process.approvedBy.title}{process.approvedOn ? ` · ${formatDate(process.approvedOn)}` : ''}</QmsMeta>
+        )}
       </div>
 
       {(process.input || process.output) && (
@@ -118,6 +126,11 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
           <div className={styles.flowLabel}><QmsIcon name="shield" size={14} /> {strings.FieldKpi}</div>
           <div className={styles.flowText}>{process.kpi}</div>
         </div>
+      )}
+
+      {props.showApproval && (
+        <ApprovalPanel service={service} subject={workflow.subjectForProcess(process, props.processPageUrl)}
+          tasksPageUrl={props.tasksPageUrl} onChanged={() => { service.invalidate('landscape'); reload(); }} />
       )}
     </QmsCard>
   );

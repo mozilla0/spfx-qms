@@ -245,3 +245,21 @@
 .themeMessageError { background: var(--qms-danger-bg); color: var(--qms-danger); }
 
 .themeSection { margin-top: 26px; }
+
+.areaBlock + .areaBlock { margin-top: 14px; }
+.areaTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--qms-ink);
+}
+.statusGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  .statusRow { padding: 10px 12px; }
+  .statusIcon { width: 26px; height: 26px; }
+}

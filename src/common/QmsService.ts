@@ -2,8 +2,13 @@ import { SPFI } from '@pnp/sp';
 import { SPHttpClient, SPHttpClientResponse } from '@microsoft/sp-http';
 import { WebPartContext } from '@microsoft/sp-webpart-base';
 import { getSP, normalizeSiteUrl } from './sp';
+import { MSGraphClientV3 } from '@microsoft/sp-http';
+import '@pnp/sp/site-groups/web';
 import {
+  IQmsAck,
+  IQmsApproval,
   IQmsCategory,
+  IQmsCurrentUser,
   IQmsDocument,
   IQmsLandscape,
   IQmsLookup,
@@ -24,7 +29,7 @@ import {
 import { IQmsThemeFile, parseThemeFile, QMS_THEME_FILE_NAME } from './theme';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type RawItem = Record<string, any>;
+export type RawItem = Record<string, any>;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 interface ICacheEntry {
@@ -121,16 +126,30 @@ export class QmsService {
   }
 
   public async getDocuments(processId: number): Promise<IQmsDocument[]> {
-    return this._cached(`docs:${processId}`, false, async () => {
-      const items: RawItem[] = await this._sp.web.getList(this.listUrl('documents')).items
-        .select('Id', 'Title', 'FileLeafRef', 'FileRef', 'Modified', 'QmsDocType',
-          'QmsDocProcess/Id', 'QmsDocProcess/Title', 'QmsDocRole/Id', 'QmsDocRole/Title',
-          'Editor/Title', 'OData__ModerationStatus', 'OData__UIVersionString')
-        .expand('QmsDocProcess', 'QmsDocRole', 'Editor')
-        .filter(`QmsDocProcessId eq ${processId} and FSObjType eq 0`)
-        .top(500)();
-      return items.map(toDocument).sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    });
+    return this._cached(`docs:${processId}`, false, () => this._queryDocuments(`QmsDocProcessId eq ${processId} and FSObjType eq 0`));
+  }
+
+  /** Alle Dokumente der Bibliothek (für Aufgaben, Wiedervorlage, Cockpit). */
+  public getAllDocuments(force?: boolean): Promise<IQmsDocument[]> {
+    return this._cached('docs:all', force, () => this._queryDocuments('FSObjType eq 0'));
+  }
+
+  private async _queryDocuments(filter: string): Promise<IQmsDocument[]> {
+    const list = this._sp.web.getList(this.listUrl('documents'));
+    const base: string[] = ['Id', 'Title', 'FileLeafRef', 'FileRef', 'Modified', 'QmsDocType',
+      'QmsDocProcess/Id', 'QmsDocProcess/Title', 'QmsDocRole/Id', 'QmsDocRole/Title',
+      'Editor/Title', 'OData__ModerationStatus', 'OData__UIVersionString'];
+    const extended: string[] = base.concat(['QmsNextReview', 'QmsReviewInterval', 'QmsRequiresAck',
+      'QmsDocOwner/Id', 'QmsDocOwner/Title', 'QmsDocOwner/EMail', 'CheckoutUser/Id', 'CheckoutUser/Title', 'CheckoutUser/EMail']);
+    let items: RawItem[];
+    try {
+      items = await list.items.select(...extended).expand('QmsDocProcess', 'QmsDocRole', 'Editor', 'QmsDocOwner', 'CheckoutUser')
+        .filter(filter).top(5000)();
+    } catch {
+      // Ältere Installation ohne neue Spalten: Grundfelder laden
+      items = await list.items.select(...base).expand('QmsDocProcess', 'QmsDocRole', 'Editor').filter(filter).top(5000)();
+    }
+    return items.map(toDocument).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
 
   /** BPMN-Diagramme (SVG) eines Prozesses. */
@@ -215,6 +234,122 @@ export class QmsService {
     };
   }
 
+  // --- Benutzer, Workflow, Register ------------------------------------------
+
+  public getCurrentUser(): Promise<IQmsCurrentUser> {
+    return this._cached('me', false, async () => {
+      const u: RawItem = await this._sp.web.currentUser.select('Id', 'Title', 'Email', 'LoginName')();
+      return { id: u.Id, title: u.Title, email: u.Email || undefined, loginName: u.LoginName };
+    });
+  }
+
+  public getApprovals(force?: boolean): Promise<IQmsApproval[]> {
+    return this._cached('approvals', force, async () => {
+      const items: RawItem[] = await this._sp.web.getList(this.listUrl('approvals')).items
+        .select('Id', 'Title', 'Created', 'QmsApprovalTarget', 'QmsApprovalItemId', 'QmsApprovalItemUrl', 'QmsApprovalVersion',
+          'QmsApprovalStatus', 'QmsApprovalRequestComment', 'QmsApprovalComment', 'QmsApprovalDecidedOn',
+          'QmsApprovalRequester/Id', 'QmsApprovalRequester/Title', 'QmsApprovalRequester/EMail',
+          'QmsApprovalApprovers/Id', 'QmsApprovalApprovers/Title', 'QmsApprovalApprovers/EMail',
+          'QmsApprovalDecidedBy/Id', 'QmsApprovalDecidedBy/Title', 'QmsApprovalDecidedBy/EMail')
+        .expand('QmsApprovalRequester', 'QmsApprovalApprovers', 'QmsApprovalDecidedBy')
+        .orderBy('Id', false)
+        .top(5000)();
+      return items.map(i => ({
+        id: i.Id,
+        title: i.Title,
+        target: i.QmsApprovalTarget,
+        itemId: i.QmsApprovalItemId,
+        itemUrl: i.QmsApprovalItemUrl || undefined,
+        version: i.QmsApprovalVersion || undefined,
+        status: i.QmsApprovalStatus,
+        requester: toPerson(i.QmsApprovalRequester),
+        approvers: ((i.QmsApprovalApprovers || []) as RawItem[]).map(toPerson).filter(isDefined),
+        requestComment: i.QmsApprovalRequestComment || undefined,
+        decidedBy: toPerson(i.QmsApprovalDecidedBy),
+        decidedOn: toDate(i.QmsApprovalDecidedOn),
+        comment: i.QmsApprovalComment || undefined,
+        created: toDate(i.Created)
+      } as IQmsApproval));
+    });
+  }
+
+  public getAcks(force?: boolean): Promise<IQmsAck[]> {
+    return this._cached('acks', force, async () => {
+      const items: RawItem[] = await this._sp.web.getList(this.listUrl('acks')).items
+        .select('Id', 'QmsAckDocId', 'QmsAckVersion', 'QmsAckDate', 'QmsAckUser/Id', 'QmsAckUser/Title', 'QmsAckUser/EMail')
+        .expand('QmsAckUser')
+        .top(5000)();
+      return items.map(i => ({
+        id: i.Id, docId: i.QmsAckDocId, version: i.QmsAckVersion || '', user: toPerson(i.QmsAckUser), date: toDate(i.QmsAckDate)
+      }));
+    });
+  }
+
+  /** Personen, die Dokumente lesen müssen: Mitglieder- und Besitzergruppe der Site. */
+  public getAudience(): Promise<IQmsPerson[]> {
+    return this._cached('audience', false, async () => {
+      const seen: Map<number, IQmsPerson> = new Map<number, IQmsPerson>();
+      const add = (users: RawItem[]): void => users
+        .filter(u => u.PrincipalType === 1 && u.Email && !/^(app@sharepoint|SHAREPOINT\\system)/i.test(u.LoginName || ''))
+        .forEach(u => seen.set(u.Id, { id: u.Id, title: u.Title, email: u.Email }));
+      for (const group of [this._sp.web.associatedMemberGroup, this._sp.web.associatedOwnerGroup]) {
+        try {
+          add(await group.users.select('Id', 'Title', 'Email', 'LoginName', 'PrincipalType')());
+        } catch {
+          // Gruppe nicht vorhanden oder keine Leserechte
+        }
+      }
+      return Array.from(seen.values()).sort((a, b) => a.title.localeCompare(b.title, 'de'));
+    });
+  }
+
+  /** Generische Abfrage eines Registers (Felder/Expands vom Aufrufer). */
+  public getRegisterItems(key: QmsListKey, select: string[], expand: string[], force?: boolean): Promise<RawItem[]> {
+    return this._cached(`register:${key}`, force, () =>
+      this._sp.web.getList(this.listUrl(key)).items.select(...select).expand(...expand).top(5000)());
+  }
+
+  /** Versand über Microsoft Graph (/me/sendMail). Liefert false, wenn die Berechtigung fehlt. */
+  public async sendMail(to: string[], subject: string, html: string): Promise<boolean> {
+    const recipients: string[] = to.filter((v, i, a) => !!v && a.indexOf(v) === i);
+    if (recipients.length === 0) {
+      return true;
+    }
+    try {
+      const client: MSGraphClientV3 = await this._context.msGraphClientFactory.getClient('3');
+      await client.api('/me/sendMail').post({
+        message: {
+          subject,
+          body: { contentType: 'HTML', content: html },
+          toRecipients: recipients.map(address => ({ emailAddress: { address } }))
+        },
+        saveToSentItems: true
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  public absoluteUrl(serverRelativeUrl: string): string {
+    return `${new URL(this.webAbsoluteUrl).origin}${serverRelativeUrl}`;
+  }
+
+  public displayFormUrl(key: QmsListKey, id: number): string {
+    return `${this.listUrl(key)}/DispForm.aspx?ID=${id}&Source=${encodeURIComponent(window.location.href)}`;
+  }
+
+  /** Cache einzelner Bereiche nach Änderungen leeren. */
+  public invalidate(...keys: string[]): void {
+    keys.forEach(k => {
+      cache.forEach((_, fullKey) => {
+        if (fullKey === `${this.webAbsoluteUrl}|${k}` || fullKey.indexOf(`${this.webAbsoluteUrl}|${k}:`) === 0) {
+          cache.delete(fullKey);
+        }
+      });
+    });
+  }
+
   public userPhotoUrl(email?: string): string | undefined {
     return email ? `${this.webAbsoluteUrl}/_layouts/15/userphoto.aspx?size=S&accountname=${encodeURIComponent(email)}` : undefined;
   }
@@ -245,13 +380,19 @@ export class QmsService {
   }
 
   private async _getProcesses(): Promise<IQmsProcess[]> {
-    const items: RawItem[] = await this._sp.web.getList(this.listUrl('processes')).items
-      .select('Id', 'Title', 'Modified', 'QmsProcessKey', 'QmsDescription', 'QmsProcessOrder', 'QmsStatus', 'QmsVersion',
-        'QmsValidFrom', 'QmsNextReview', 'QmsInput', 'QmsOutput', 'QmsKpi', 'QmsNormReference',
-        'QmsProcessGroup/Id', 'QmsProcessGroup/Title', 'QmsParentProcess/Id', 'QmsParentProcess/Title',
-        'QmsRole/Id', 'QmsRole/Title', 'QmsProcessOwner/Id', 'QmsProcessOwner/Title', 'QmsProcessOwner/EMail')
-      .expand('QmsProcessGroup', 'QmsParentProcess', 'QmsRole', 'QmsProcessOwner')
-      .top(5000)();
+    const list = this._sp.web.getList(this.listUrl('processes'));
+    const base: string[] = ['Id', 'Title', 'Modified', 'QmsProcessKey', 'QmsDescription', 'QmsProcessOrder', 'QmsStatus', 'QmsVersion',
+      'QmsValidFrom', 'QmsNextReview', 'QmsInput', 'QmsOutput', 'QmsKpi', 'QmsNormReference',
+      'QmsProcessGroup/Id', 'QmsProcessGroup/Title', 'QmsParentProcess/Id', 'QmsParentProcess/Title',
+      'QmsRole/Id', 'QmsRole/Title', 'QmsProcessOwner/Id', 'QmsProcessOwner/Title', 'QmsProcessOwner/EMail'];
+    const expand: string[] = ['QmsProcessGroup', 'QmsParentProcess', 'QmsRole', 'QmsProcessOwner'];
+    let items: RawItem[];
+    try {
+      items = await list.items.select(...base.concat(['QmsReviewInterval', 'QmsApprovedOn', 'QmsApprovedBy/Id', 'QmsApprovedBy/Title', 'QmsApprovedBy/EMail']))
+        .expand(...expand.concat(['QmsApprovedBy'])).top(5000)();
+    } catch {
+      items = await list.items.select(...base).expand(...expand).top(5000)();
+    }
     return items.map(i => ({
       id: i.Id,
       title: i.Title,
@@ -270,7 +411,10 @@ export class QmsService {
       output: i.QmsOutput || undefined,
       kpi: i.QmsKpi || undefined,
       normReference: i.QmsNormReference || undefined,
-      modified: toDate(i.Modified)
+      modified: toDate(i.Modified),
+      reviewInterval: typeof i.QmsReviewInterval === 'number' ? i.QmsReviewInterval : undefined,
+      approvedBy: toPerson(i.QmsApprovedBy),
+      approvedOn: toDate(i.QmsApprovedOn)
     })).sort(byOrderThenTitle);
   }
 
@@ -346,15 +490,15 @@ function isDefined<T>(value: T | undefined): value is T {
   return value !== undefined;
 }
 
-function toLookup(value: RawItem | undefined): IQmsLookup | undefined {
+export function toLookup(value: RawItem | undefined): IQmsLookup | undefined {
   return value && value.Id ? { id: value.Id, title: value.Title } : undefined;
 }
 
-function toPerson(value: RawItem | undefined): IQmsPerson | undefined {
+export function toPerson(value: RawItem | undefined): IQmsPerson | undefined {
   return value && value.Id ? { id: value.Id, title: value.Title, email: value.EMail || undefined } : undefined;
 }
 
-function toDate(value: string | undefined): Date | undefined {
+export function toDate(value: string | undefined): Date | undefined {
   return value ? new Date(value) : undefined;
 }
 
@@ -396,6 +540,11 @@ function toDocument(i: RawItem): IQmsDocument {
     modified: toDate(i.Modified),
     editor: i.Editor ? i.Editor.Title : undefined,
     moderationStatus: status as QmsModerationStatus | undefined,
-    uiVersion: i.OData__UIVersionString || undefined
+    uiVersion: i.OData__UIVersionString || undefined,
+    owner: toPerson(i.QmsDocOwner),
+    nextReview: toDate(i.QmsNextReview),
+    reviewInterval: typeof i.QmsReviewInterval === 'number' ? i.QmsReviewInterval : undefined,
+    requiresAck: i.QmsRequiresAck === true,
+    checkedOutBy: toPerson(i.CheckoutUser)
   };
 }

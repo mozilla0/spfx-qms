@@ -3,11 +3,13 @@ import { Version } from '@microsoft/sp-core-library';
 import { IPropertyPaneConfiguration, PropertyPaneTextField, PropertyPaneToggle } from '@microsoft/sp-property-pane';
 import { IQmsBaseWebPartProps, QmsBaseWebPart } from '../../common/QmsBaseWebPart';
 import { ProcessDocuments } from './components/ProcessDocuments';
+import { defaultCockpitPageUrl } from '../../common/links';
 import * as strings from 'QmsStrings';
 
 export interface IProcessDocumentsWebPartProps extends IQmsBaseWebPartProps {
   hideDiagrams: boolean;
   groupByType: boolean;
+  showApproval: boolean;
 }
 
 export default class ProcessDocumentsWebPart extends QmsBaseWebPart<IProcessDocumentsWebPartProps> {
@@ -19,6 +21,8 @@ export default class ProcessDocumentsWebPart extends QmsBaseWebPart<IProcessDocu
         title={this.properties.title}
         hideDiagrams={this.properties.hideDiagrams !== false}
         groupByType={this.properties.groupByType !== false}
+        showApproval={this.properties.showApproval !== false}
+        tasksPageUrl={defaultCockpitPageUrl(this.service.webAbsoluteUrl)}
         isEditMode={this.isEditMode}
       />
     );
@@ -38,7 +42,8 @@ export default class ProcessDocumentsWebPart extends QmsBaseWebPart<IProcessDocu
             groupFields: [
               PropertyPaneTextField('title', { label: strings.PropTitle }),
               PropertyPaneToggle('groupByType', { label: strings.PropGroupByType, onText: strings.On, offText: strings.Off }),
-              PropertyPaneToggle('hideDiagrams', { label: strings.PropHideDiagrams, onText: strings.On, offText: strings.Off })
+              PropertyPaneToggle('hideDiagrams', { label: strings.PropHideDiagrams, onText: strings.On, offText: strings.Off }),
+              PropertyPaneToggle('showApproval', { label: strings.PropShowApproval, onText: strings.On, offText: strings.Off })
             ]
           },
           { groupName: strings.PropGroupData, groupFields: [this.siteUrlField()] }

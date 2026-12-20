@@ -8,6 +8,8 @@ import {
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './QmsSetup.module.scss';
 import { ThemeEditor } from './ThemeEditor';
+import { sendReminders } from '../../../common/qmsReminders';
+import { defaultCockpitPageUrl, defaultProcessPageUrl } from '../../../common/links';
 import * as strings from 'QmsStrings';
 
 export interface IQmsSetupProps {
@@ -77,24 +79,40 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
       {!!status.error && <QmsError error={status.error} onRetry={status.reload} />}
 
       <div className={qms.sectionLabel}>{strings.SetupStep1}</div>
-      <div className={qms.rows}>
-        {lists.map(l => (
-          <div key={l.key} className={styles.statusRow}>
-            <span className={cx(styles.statusIcon, l.exists && l.missingFields.length === 0 ? styles.ok : styles.todo)}>
-              <QmsIcon name={l.exists && l.missingFields.length === 0 ? 'check' : 'warning'} size={16} />
-            </span>
-            <span className={qms.rowMain}>
-              <span className={qms.rowTitle}>{l.exists ? <a href={l.url} target="_blank" rel="noopener noreferrer">{l.title}</a> : l.title}</span>
-              <span className={qms.rowMeta} style={{ display: 'block' }}>
-                {!l.exists ? strings.SetupListMissing
-                  : l.missingFields.length > 0 ? strings.SetupFieldsMissing.replace('{0}', l.missingFields.join(', '))
-                    : strings.SetupListOk}
-              </span>
-            </span>
-            {l.categoryMode && <QmsChip tone="primary">{l.categoryMode === 'taxonomy' ? strings.SetupModeTaxonomy : strings.SetupModeChoice}</QmsChip>}
+      {(['qms', 'workflow', 'isms'] as const).map(area => {
+        const items: IQmsListStatus[] = lists.filter(l => l.area === area);
+        if (items.length === 0) {
+          return null;
+        }
+        return (
+          <div key={area} className={styles.areaBlock}>
+            <div className={styles.areaTitle}>
+              {area === 'qms' ? strings.SetupAreaQms : area === 'workflow' ? strings.SetupAreaWorkflow : strings.SetupAreaIsms}
+              <QmsChip tone={items.every(l => l.exists && l.missingFields.length === 0) ? 'success' : 'warning'}>
+                {items.filter(l => l.exists && l.missingFields.length === 0).length} / {items.length}
+              </QmsChip>
+            </div>
+            <div className={styles.statusGrid}>
+              {items.map(l => (
+                <div key={l.key} className={styles.statusRow} title={l.missingFields.length > 0 ? strings.SetupFieldsMissing.replace('{0}', l.missingFields.join(', ')) : undefined}>
+                  <span className={cx(styles.statusIcon, l.exists && l.missingFields.length === 0 ? styles.ok : styles.todo)}>
+                    <QmsIcon name={l.exists && l.missingFields.length === 0 ? 'check' : 'warning'} size={14} />
+                  </span>
+                  <span className={qms.rowMain}>
+                    <span className={qms.rowTitle}>{l.exists ? <a href={l.url} target="_blank" rel="noopener noreferrer">{l.title.replace(/^QMS /, '')}</a> : l.title.replace(/^QMS /, '')}</span>
+                    <span className={qms.rowMeta}>
+                      {!l.exists ? strings.SetupListMissing
+                        : l.missingFields.length > 0 ? strings.SetupFieldsMissingCount.replace('{0}', String(l.missingFields.length))
+                          : strings.SetupListOk}
+                    </span>
+                  </span>
+                  {l.categoryMode && <QmsChip tone="primary">{l.categoryMode === 'taxonomy' ? strings.SetupModeTaxonomy : strings.SetupModeChoice}</QmsChip>}
+                </div>
+              ))}
+            </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
 
       <div className={qms.sectionLabel}>{strings.SetupStep2}</div>
       {existingMode ? (
@@ -137,6 +155,17 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
         <QmsButton icon="document" disabled={!!busy || !ready}
           onClick={() => run('pages', async () => { setMapUrl(await provisioner.createPages(write)); })}>
           {strings.SetupPages}
+        </QmsButton>
+        <QmsButton icon="calendar" disabled={!!busy || !ready}
+          onClick={() => run('remind', async () => {
+            const result = await sendReminders(service, 30, defaultProcessPageUrl(service.webAbsoluteUrl), defaultCockpitPageUrl(service.webAbsoluteUrl));
+            write(strings.SetupRemindersDone.replace('{0}', String(result.recipients)).replace('{1}', String(result.items))
+              .replace('{2}', String(result.withoutOwner)), result.failed > 0 ? 'warning' : 'success');
+            if (result.failed > 0) {
+              write(strings.SetupRemindersFailed.replace('{0}', String(result.failed)), 'warning');
+            }
+          })}>
+          {strings.SetupReminders}
         </QmsButton>
         {mapUrl && <QmsButton variant="subtle" icon="external" href={mapUrl}>{strings.SetupOpenMap}</QmsButton>}
       </div>

@@ -11,4 +11,8 @@ export interface IDemoManifest {
   groups: number[];
   processes: number[];
   files: string[];
+  /** Weitere Listen (Register, Freigaben, Lesebestätigungen): Listenschlüssel → Element-IDs. */
+  items?: Record<string, number[]>;
+  /** Von den Demodaten geänderte Einträge der Anwendbarkeitserklärung (werden zurückgesetzt). */
+  soa?: number[];
 }
