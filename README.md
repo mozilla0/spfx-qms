@@ -25,7 +25,8 @@ Lesebestätigungen und die ISMS-Register. Alle Webparts lesen direkt über die L
 | SPFx | 1.24.1 (Heft-Build) |
 | Node | 22 LTS (`>=22.14 <23`) |
 | Abhängigkeiten | React 18, PnPjs 4.23 |
-| API-Berechtigungen | Microsoft Graph `Mail.Send` (delegiert, optional – für Benachrichtigungen) |
+| API-Berechtigungen | `QMS Backend` / `user_impersonation` (nur mit Backend) – **kein** `Mail.Send` mehr im SPFx-Paket |
+| Backend (optional, empfohlen) | Azure Functions, Node 22 (`backend/`) – serverseitige Freigaben, Mails, Erinnerungen |
 
 ## Webparts (Gruppe «QMS» in der Toolbox)
 
@@ -96,6 +97,19 @@ Seitenabschnitt, ohne eigene Karte – sinnvoll für Seiten mit nur einem QMS-We
 
 ## Freigabe-Workflow, Versionen und Wiedervorlage
 
+Der Workflow läuft in einer von zwei Betriebsarten (sichtbar im Cockpit und unter **QMS Einrichtung → 6 · Backend**):
+
+| | **Backend** (empfohlen) | **Einfacher Modus** |
+|---|---|---|
+| Wer schreibt Protokoll, Status, Inhaltsgenehmigung | Azure Function mit App-Berechtigung (`Sites.Selected`) | Browser der angemeldeten Person |
+| Vier-Augen-Prinzip, Rollenprüfung, Bearbeitungsrechte | serverseitig geprüft, nicht umgehbar | nur in der Oberfläche |
+| Rechte der Benutzer auf «QMS Freigaben» / «QMS Lesebestätigungen» | nur Lesen | Hinzufügen/Bearbeiten |
+| Gleichzeitige Entscheide | per ETag verhindert | – |
+| Mails, tägliche Erinnerungen | vom Backend, festes Absenderpostfach | keine (bzw. `Send-QmsReminders.ps1`) |
+
+Ohne Backend funktioniert alles wie bisher, nur ohne Mails – für Audits nach ISO 27001 ist das Backend gedacht.
+Die Regeln selbst stehen einmal in `src/common/core/workflowRules.ts` und gelten in beiden Betriebsarten gleich.
+
 - **Freigabe (Vier-Augen-Prinzip):** Prozesse (Webpart «Prozess-Informationen») und Dokumente («Prozessdokumente»)
   werden zur Freigabe eingereicht. Genehmigen dürfen die Inhaber der zugeordneten Rolle, nie die antragstellende
   Person selbst. Ablehnen verlangt einen Kommentar. Jeder Schritt steht in der Liste **QMS Freigaben**
@@ -110,7 +124,7 @@ Seitenabschnitt, ohne eigene Karte – sinnvoll für Seiten mit nur einem QMS-We
   Inhaltsgenehmigung – Leser sehen nur freigegebene Hauptversionen.
 - **Wiedervorlage:** Prozesse, Dokumente und Register haben Prüf- bzw. Fälligkeitsdaten. Cockpit und «Meine Aufgaben»
   zeigen Überfälliges und bald Fälliges. Mails versendet **QMS Einrichtung → Erinnerungen jetzt senden** (im Namen
-  der angemeldeten Person) oder täglich automatisch `scripts/Send-QmsReminders.ps1`.
+  des Absenderpostfachs, nur mit Backend) bzw. täglich der Timer des Backends. Ohne Backend: `scripts/Send-QmsReminders.ps1`.
 - **Vorschau:** Ein Klick auf ein Dokument öffnet es in einer Lightbox über der Seite – Office, PDF und Markdown im
   Viewer von SharePoint, Bilder und SVG direkt, CSV als Tabelle, Text als Text. Pflichtdokumente lassen sich dort direkt
   als gelesen bestätigen. Strg/Cmd+Klick oder das Symbol «Öffnen» öffnet weiterhin einen neuen Tab.
@@ -120,27 +134,32 @@ Seitenabschnitt, ohne eigene Karte – sinnvoll für Seiten mit nur einem QMS-We
   «Zu lesen». Die Bestätigung gilt pro Hauptversion; nach einer neuen Freigabe ist sie erneut fällig.
 - **Zweistufige Freigabe (optional):** In «QMS Einrichtung → Freigabe und Dokumentenlenkung» umstellbar. Zuerst prüft
   der Prozesseigner bzw. die dokumentverantwortliche Person (Stufe «Prüfung»), danach geben die Rolleninhaber frei.
-  Wer eingereicht oder geprüft hat, kann nicht freigeben. Beide Stufen stehen im Freigabeprotokoll.
+  Wer eingereicht oder geprüft hat, kann nicht freigeben. Beide Stufen stehen im Freigabeprotokoll. Mit Backend gilt
+  das serverseitig (auch: Prüfen darf nur, wer heute noch Prozesseigner bzw. dokumentverantwortlich ist).
 - **Dokumentnummern:** werden beim Einreichen automatisch vergeben, Muster `{PID}-{TYP}-{NR}` (z. B. `AUFTRAG-AA-007`),
   einstellbar in der Einrichtung. Die Spalte «Dokumentnummer» steht auch in Word als Dokumenteigenschaft zur Verfügung.
 - **Wasserzeichen:** Nicht freigegebene Fassungen erscheinen in der Vorschau mit «Entwurf», «In Prüfung» oder
   «Abgelehnt». «Link kopieren» liefert einen stabilen Link – Leser sehen dort immer die gültige Hauptversion.
-- **Mails:** über Microsoft Graph `Mail.Send` im Namen der angemeldeten Person. Ist die Berechtigung nicht genehmigt,
-  funktioniert der Workflow trotzdem, nur ohne Mail.
+- **Mails:** nur über das Backend (Graph `Mail.Send` als Application, beschränkt auf ein Absenderpostfach).
+  Das SPFx-Paket fordert `Mail.Send` nicht mehr an – SPFx-Berechtigungen gelten tenantweit für alle SPFx-Lösungen.
+- **Plausibilitätsprüfung:** SharePoint kennt keine Rechte pro Spalte. Das Cockpit zeigt deshalb jeden Prozess und jedes
+  Dokument, das als freigegeben gilt, ohne passenden Entscheid im Freigabeprotokoll («Ohne Freigabenachweis»).
 
 ### Empfehlungen für Audits
 
-Die Berechtigungen dafür richtet `scripts/Set-QmsPermissions.ps1` ein (Gruppe «QMS Genehmigende» aus den
-Rolleninhabern, «Elemente genehmigen» nur für diese Gruppe, Freigabeprotokoll ohne Löschen, Lesebestätigungen nur
-hinzufügen; vorher Export des Ist-Zustands als CSV):
+Die Berechtigungen dafür richtet `scripts/Set-QmsPermissions.ps1` ein (vorher Export des Ist-Zustands als CSV).
+Mit Backend `-BackendMode` verwenden: Freigabeprotokoll und Lesebestätigungen für alle Benutzer nur lesbar,
+«Elemente genehmigen» für niemanden ausser Besitzern – geschrieben und genehmigt wird nur vom Backend.
+Ohne Backend: Gruppe «QMS Genehmigende» aus den Rolleninhabern, «Elemente genehmigen» nur für diese Gruppe,
+Freigabeprotokoll ohne Löschen, Lesebestätigungen nur hinzufügen.
 
 ```powershell
-./scripts/Set-QmsPermissions.ps1 -SiteUrl https://<tenant>.sharepoint.com/sites/qms -ClientId <app-id> -Interactive -SyncRoleOwners -WhatIf
+./scripts/Set-QmsPermissions.ps1 -SiteUrl https://<tenant>.sharepoint.com/sites/qms -ClientId <app-id> -Interactive -BackendMode -WhatIf
 ```
 
-- Liste **QMS Freigaben** und **QMS Lesebestätigungen**: Mitglieder nur «Hinzufügen», nicht «Bearbeiten/Löschen»
-  (eigene Berechtigungsstufe). Versionierung ist aktiv; manipulierbar bleibt clientseitig grundsätzlich alles, was
-  Benutzer schreiben dürfen – Änderungen sind aber über den Versionsverlauf sichtbar.
+- Im einfachen Modus bleibt clientseitig grundsätzlich alles manipulierbar, was Benutzer schreiben dürfen –
+  Änderungen sind aber über den Versionsverlauf sichtbar. Mit Backend haben Benutzer auf die Nachweise keine Schreibrechte.
+- **Audit-Export** im Cockpit (Symbol «Herunterladen»): ZIP zum Stichtag, siehe unten.
 - Aufbewahrungsrichtlinie (Microsoft Purview) auf die QMS-Site, damit Nachweise nicht endgültig gelöscht werden.
 - Überwachungsprotokoll (Audit-Log) im Tenant aktiv lassen.
 
@@ -160,6 +179,23 @@ hinzufügen; vorher Export des Ist-Zustands als CSV):
 | QMS Schulungen | Thema, Datum, Teilnehmende, Nachweis, nächste Durchführung |
 
 Die Titel der Anhang-A-Massnahmen sind eigene Kurzbezeichnungen; verbindlich ist der Normtext.
+
+## Audit-Export
+
+Im **QMS Cockpit** erzeugt das Symbol «Herunterladen» einen Export zu einem Stichtag (ZIP):
+
+| Datei | Inhalt |
+|---|---|
+| `00_Zusammenfassung.html` | Site, Stichtag, Betriebsart, Kennzahlen, Abweichungen, Prüfsummen |
+| `01_Freigabeprotokoll.csv` | alle Anträge bis zum Stichtag, Status **am Stichtag** (spätere Entscheide gelten als ausstehend) |
+| `02_Prozesse.csv`, `03_Dokumente.csv` | Status, Version, Verantwortliche, Prüfdaten (Stand Export) |
+| `04_Lesebestaetigungen.csv` | je Pflichtdokument und Person: bestätigt am / fehlt (Stand Stichtag) |
+| `05_Plausibilitaetspruefung.csv` | freigegebene Stände ohne passenden Protokolleintrag |
+| `10_…` – `19_…` | alle ISMS-Register (gleiche Spalten wie der CSV-Export im Register) |
+| `manifest.json` | SHA-256 und Grösse jeder Datei |
+
+CSV-Dateien sind für Excel aufbereitet (Semikolon, UTF-8 mit BOM, Schutz vor Formel-Injektion). Der Code wird als
+eigener Chunk (`qms-audit`) erst beim Klick geladen.
 
 ## Datenmodell (wird vom Webpart «QMS Einrichtung» angelegt)
 
@@ -182,11 +218,17 @@ Interne Spaltennamen sind mit `Qms` präfixiert und haben fixe IDs – keine Kol
   Verantwortlich. Status «Erreicht», «Knapp verfehlt» (≤ 10 %) oder «Verfehlt»; die nächste Messung erscheint als Termin.
 - **QMS Risiken** zusätzlich: Art (Risiko/Chance) und Prozess – so zeigt jede Prozessseite ihre Chancen und Risiken
 - **QMS Freigaben** (mit Stufe Prüfung/Freigabe), **QMS Lesebestätigungen** und die ISMS-Register; alle Listen versioniert
-- **Einstellungen** in `SiteAssets/qms-settings.json` (Freigabestufen, Dokumentnummern, Wasserzeichen)
+- **Einstellungen** in `SiteAssets/qms-settings.json` (Freigabestufen, Dokumentnummern, Wasserzeichen),
+  **Backend** in `SiteAssets/qms-config.json`
 - **Einrichtungsstand** in `SiteAssets/qms-setup.json` (Paketversion, Datum, Person der letzten Einrichtung).
   «QMS Einrichtung» zeigt Paket- und Einrichtungsversion an und schlägt «Einrichtung aktualisieren» vor, sobald sie
   voneinander abweichen; im Bearbeitungsmodus zeigen das auch alle anderen QMS-Webparts. Fehlt nach einem Update eine
   Spalte, blenden die Register sie aus und weisen darauf hin, statt mit einem Fehler abzubrechen.
+- **Statuswerte als Codes:** Prozessstatus (`draft`, `review`, `approved`, `archived`), Freigabestatus (`pending`,
+  `approved`, `rejected`, `withdrawn`), Stufe (`review`, `approval`) und Objekt (`process`, `document`) werden als Codes
+  gespeichert und erst in der Anzeige übersetzt. In den SharePoint-Listenformularen erscheinen deshalb die Codes.
+- **Indizes** auf allen Spalten, nach denen gefiltert wird (Status, Prozess, Element-ID, Person, nächste Überprüfung).
+  Alle Abfragen lesen seitenweise (`odata.nextLink`) – auch Listen mit mehr als 5000 Einträgen werden vollständig geladen.
 
 ## Build & Deployment
 
@@ -209,11 +251,83 @@ Danach auf der QMS-Site:
 3. Optional **Demodaten anlegen** (nur bei leerer Prozessgruppen-Liste), siehe unten.
 4. **Seiten erstellen** – legt `Prozesslandkarte.aspx`, `Prozess.aspx`, `Cockpit.aspx` und `Register.aspx` an
    und ergänzt die Navigation.
-5. Im SharePoint Admin Center → **API-Zugriff** die Anfrage für Microsoft Graph `Mail.Send` genehmigen
-   (oder `Approve-PnPTenantServicePrincipalPermissionRequest`).
+5. Optional, für Audits empfohlen: **Backend** einrichten (nächster Abschnitt) und unter **6 · Backend** eintragen.
 
-Bei einem Update von 1.x **QMS einrichten** erneut ausführen: neue Listen und Spalten werden ergänzt, bestehende
-Daten bleiben.
+Bei einem Update **QMS einrichten** erneut ausführen: neue Listen und Spalten werden ergänzt, bestehende Daten bleiben.
+
+### Update von 2.x auf 3.0
+
+1. Paket aktualisieren, danach auf der QMS-Site **QMS einrichten** ausführen. Das
+   - stellt die Auswahlwerte von Prozessstatus, Freigabestatus, Stufe und Objekt auf Codes um,
+   - migriert die bestehenden Einträge (ohne neue Version, damit der Versionsverlauf des Protokolls lesbar bleibt),
+   - legt die Spaltenindizes an.
+   Bis dahin liest die Lösung alte und neue Werte gleichermassen.
+2. Im SharePoint Admin Center → **API-Zugriff**: Die alte Anfrage `Mail.Send` wird nicht mehr gebraucht – eine bereits
+   genehmigte Berechtigung kann entfernt werden, sofern keine andere SPFx-Lösung sie nutzt.
+   Neu erscheint `QMS Backend / user_impersonation` (nur genehmigen, wenn das Backend eingerichtet ist).
+3. Ohne Backend versendet das QMS keine Mails mehr aus dem Browser. Für Erinnerungen weiterhin
+   `scripts/Send-QmsReminders.ps1` nutzen oder das Backend einrichten.
+4. Das Cockpit zeigt unter «Ohne Freigabenachweis» auch Stände, die vor der Einführung des Freigabeprotokolls
+   freigegeben wurden. Diese einmal regulär über den Workflow freigeben – danach ist der Nachweis vollständig.
+
+## Backend (Azure Function)
+
+`backend/` enthält eine Azure Function (Node 22, TypeScript, Programmiermodell v4). Die Endpunkte sind auf Functions-Ebene
+anonym (`authLevel: anonymous`), weil die Anmeldung im Code geprüft wird: Jeder Aufruf prüft das Entra-Token der
+angemeldeten Person (Signatur, Tenant, Audience, Scope `user_impersonation` – App-Token werden abgelehnt), löst die Person
+in SharePoint auf und führt den Schritt mit App-Berechtigungen aus.
+
+| Endpunkt (POST) | Zweck |
+|---|---|
+| `/api/health` | Verbindungstest aus der Einrichtung |
+| `/api/approvals/submit` · `decide` · `withdraw` | Freigabe-Workflow ein- oder zweistufig gemäss `qms-settings.json`, inkl. Dokumentnummern (prüft u. a. Bearbeitungsrechte, aktuelle Rolleninhaber bzw. Prozesseigner, ETag) |
+| `/api/acks/confirm` | Lesebestätigung (nur freigegebene Pflichtdokumente, nur mit Leserecht) |
+| `/api/reminders/run` | Erinnerungen sofort senden (nur Personen mit «Listen verwalten»), inkl. fälliger Kennzahlen-Messungen |
+| Timer `qmsReminders` | täglich gemäss `QMS_REMINDER_SCHEDULE` für alle Sites in `QMS_SITE_URLS` |
+
+**Einrichtung (einmalig):**
+
+1. **API-App-Registrierung** «QMS Backend» (genau dieser Name – SPFx fordert die Berechtigung über den Namen an):
+   *Expose an API* → Application ID URI z. B. `api://qms-backend`, Scope `user_impersonation` (Admins und Benutzer).
+2. **Function App** (Linux, Node 22) mit systemzugewiesener **Managed Identity** anlegen, Code deployen:
+   ```bash
+   cd backend && npm ci && npm run build
+   func azure functionapp publish <function-app>
+   ```
+   CORS der Function App: `https://<tenant>.sharepoint.com` erlauben.
+3. **Berechtigungen der Managed Identity** (Application): SharePoint `Sites.Selected` und Microsoft Graph `Mail.Send`
+   (App-Rollen per Graph/PowerShell zuweisen), danach Zugriff nur auf die QMS-Site:
+   ```powershell
+   Grant-PnPAzureADAppSitePermission -AppId <mi-app-id> -DisplayName 'QMS Backend' -Site https://<tenant>.sharepoint.com/sites/qms -Permissions Write
+   # Inhaltsgenehmigung (approve/deny) und Rechteprüfung je Element (getUserEffectivePermissions) brauchen mehr als Write:
+   Set-PnPAzureADAppSitePermission -Site https://<tenant>.sharepoint.com/sites/qms -PermissionId <id> -Permissions FullControl
+   ```
+   `Mail.Send` in Exchange auf das Absenderpostfach beschränken (RBAC for Applications bzw. Application Access Policy).
+4. **App-Einstellungen** der Function App (Vorlage: `backend/local.settings.sample.json`):
+
+   | Einstellung | Beispiel |
+   |---|---|
+   | `QMS_TENANT_ID` | Tenant-ID |
+   | `QMS_API_AUDIENCE` | `api://qms-backend,<client-id der API-App>` |
+   | `QMS_SITE_URLS` | `https://<tenant>.sharepoint.com/sites/qms` (mehrere mit Komma) |
+   | `QMS_SENDER_MAILBOX` | `qms@<domain>` (leer = keine Mails) |
+   | `QMS_LANGUAGE` | `de`, `en`, `fr` oder `it` (Mails) |
+   | `QMS_REMINDER_SCHEDULE` | `0 0 5 * * 1-5` (NCRONTAB, UTC) – **Pflicht**, sonst startet der Timer nicht |
+   | `QMS_REMINDER_HORIZON_DAYS` | `30` |
+
+5. SharePoint Admin Center → **API-Zugriff**: Anfrage `QMS Backend / user_impersonation` genehmigen.
+6. **QMS Einrichtung → 6 · Backend**: URL (`https://<function-app>.azurewebsites.net/api`) und Application ID URI
+   eintragen, **Speichern und testen**. Danach `Set-QmsPermissions.ps1 -BackendMode` ausführen.
+
+Ist kein Backend eingetragen, läuft die Lösung im einfachen Modus weiter. Lokal: `local.settings.sample.json` nach
+`local.settings.json` kopieren, Zertifikat einer App-Registrierung angeben, `npm start` (Azure Functions Core Tools).
+
+## Tests
+
+```bash
+npm run build                 # SPFx: Build, Lint und Jest (Regeln, Statuscodes, Plausibilitätsprüfung, ZIP/CSV, SVG-Bereinigung)
+cd backend && npm test        # Backend: Token-Prüfung, Rechte, Workflow gegen eine SharePoint-Attrappe
+```
 
 ### Tägliche Erinnerungen
 
@@ -244,8 +358,9 @@ Azure Automation, Cron oder Aufgabenplanung ausführen.
 
 Oberfläche, Spalten- und Auswahlbeschriftungen, Register, Berichte, Mails und Webpart-Titel gibt es in **Deutsch,
 Englisch, Französisch und Italienisch**. Die Sprache folgt der Sprache der SharePoint-Seite. Gespeichert wird
-immer der deutsche Wert (Auswahlwerte, Spaltennamen), damit Daten sprachunabhängig bleiben; eigene Inhalte
-(Prozessnamen, Beschreibungen) werden nicht übersetzt. Das Protokoll der Einrichtung ist deutsch.
+der deutsche Wert (Auswahlwerte, Spaltennamen), damit Daten sprachunabhängig bleiben – ausser den Workflow-Status
+(Prozessstatus, Freigabestatus, Stufe, Objekt), die als Codes gespeichert werden; eigene Inhalte (Prozessnamen,
+Beschreibungen) werden nicht übersetzt. Mails des Backends folgen `QMS_LANGUAGE` (de, en, fr, it).
 
 Übersetzungen pflegen: `i18n/en.json`, `i18n/fr.json`, `i18n/it.json` (deutscher Text → Übersetzung), danach
 `npm run i18n` – das erzeugt die SPFx-Sprachdateien, die Wörterbücher und die Manifest-Titel. `node tools/i18n.mjs --check`
@@ -278,7 +393,9 @@ genau diese Elemente in den Papierkorb und setzt die geänderten SoA-Einträge z
 
 - Export aus draw.io, bpmn.io, Signavio, Visio o. ä. als **SVG**, in «QMS Prozessdokumente» hochladen,
   Prozess setzen, Dokumenttyp «Diagramm».
-- Script-Elemente, Event-Handler und `javascript:`-Links werden vor der Anzeige entfernt.
+- Bereinigung mit **DOMPurify** (Positivliste für SVG, SVG-Filter und HTML-Beschriftungen in `foreignObject`), zusätzlich:
+  keine Animationen (`animate`, `set` – damit liessen sich Links nachträglich auf `javascript:` setzen), keine externen
+  Ressourcen (`use`, `image`, `@import`, `url(…)` nur intern bzw. eingebettet), Links nur http(s)/mailto/relativ.
 - Sub-Prozess-Verknüpfung: Beschriftung der Aktivität = Titel oder Prozess-ID eines Prozesses.
 
 ## Lokale Entwicklung

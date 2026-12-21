@@ -1,6 +1,6 @@
 {
   "name": "qms-spfx",
-  "version": "2.4.1",
+  "version": "3.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "engines": {
@@ -25,6 +25,7 @@
     "@pnp/logging": "^4.23.0",
     "@pnp/queryable": "^4.23.0",
     "@pnp/sp": "^4.23.0",
+    "dompurify": "^3.5.2",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tslib": "2.3.1"

@@ -10,7 +10,8 @@ import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './QmsSetup.module.scss';
 import { ThemeEditor } from './ThemeEditor';
 import { SettingsEditor } from './SettingsEditor';
-import { sendReminders } from '../../../common/qmsReminders';
+import { BackendEditor } from './BackendEditor';
+import { QmsWorkflow } from '../../../common/QmsWorkflow';
 import { defaultCockpitPageUrl, defaultProcessPageUrl } from '../../../common/links';
 import { t } from '../../../common/i18n';
 import * as strings from 'QmsStrings';
@@ -38,9 +39,10 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
   const [confirmRemove, setConfirmRemove] = React.useState<boolean>(false);
   const demo = useAsync<boolean>(() => provisioner.hasSampleData(), [provisioner]);
   const setupInfo = useAsync<IQmsSetupInfo | undefined>(() => service.getSetupInfo(true), [service]);
+  const backend = useAsync<boolean>(() => service.hasBackend(), [service, busy]);
 
   const write = (message: string, level: QmsLogLevel = 'info'): void => {
-    const time: string = new Date().toLocaleTimeString('de-CH');
+    const time: string = new Date().toLocaleTimeString();
     setLog(l => l.concat([{ time, message, level }]));
   };
 
@@ -177,9 +179,10 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
           onClick={() => run('pages', async () => { setMapUrl(await provisioner.createPages(write)); })}>
           {strings.SetupPages}
         </QmsButton>
-        <QmsButton icon="calendar" disabled={!!busy || !ready}
+        <QmsButton icon="calendar" disabled={!!busy || !ready || !backend.data} title={backend.data ? undefined : strings.SetupRemindersNeedBackend}
           onClick={() => run('remind', async () => {
-            const result = await sendReminders(service, 30, defaultProcessPageUrl(service.webAbsoluteUrl), defaultCockpitPageUrl(service.webAbsoluteUrl));
+            const result = await new QmsWorkflow(service).sendReminders(30,
+              defaultProcessPageUrl(service.webAbsoluteUrl), defaultCockpitPageUrl(service.webAbsoluteUrl));
             write(strings.SetupRemindersDone.replace('{0}', String(result.recipients)).replace('{1}', String(result.items))
               .replace('{2}', String(result.withoutOwner)), result.failed > 0 ? 'warning' : 'success');
             if (result.failed > 0) {
@@ -203,6 +206,8 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
 
       <ThemeEditor service={service} />
       <SettingsEditor service={service} />
+
+      <BackendEditor service={service} />
 
       {log.length > 0 && (
         <div className={styles.log} role="log" aria-live="polite">

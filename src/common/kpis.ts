@@ -1,9 +1,8 @@
-import { RawItem, toDate } from './QmsService';
+import { RawItem } from './mappers';
 import { QmsTone } from './ui/components';
 import { qmsLocale } from './i18n';
+import { kpiNextDue } from './core/dueRules';
 
-/** Monate je Erhebungsrhythmus. */
-const FREQUENCY_MONTHS: Record<string, number> = { 'Monatlich': 1, 'Quartalsweise': 3, 'Halbjährlich': 6, 'Jährlich': 12 };
 
 export type KpiState = 'Erreicht' | 'Knapp verfehlt' | 'Verfehlt' | 'Kein Messwert';
 
@@ -27,16 +26,8 @@ export function kpiState(row: RawItem): KpiState {
   return gap <= 0.1 ? 'Knapp verfehlt' : 'Verfehlt';
 }
 
-/** Nächste fällige Messung (letzte Messung + Rhythmus); ohne Messung sofort fällig. */
-export function kpiNextDue(row: RawItem): Date {
-  const last: Date | undefined = toDate(row.QmsKpiMeasuredOn);
-  if (!last) {
-    return toDate(row.Created) || new Date();
-  }
-  const d: Date = new Date(last.getTime());
-  d.setMonth(d.getMonth() + (FREQUENCY_MONTHS[row.QmsKpiFrequency] || 1));
-  return d;
-}
+/** Nächste fällige Messung – Regel liegt in core/dueRules.ts (auch vom Backend genutzt). */
+export { kpiNextDue };
 
 export function formatKpiValue(value: unknown, unit?: string): string {
   if (typeof value !== 'number') {

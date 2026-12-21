@@ -10,6 +10,7 @@ import { QmsListKey } from '../qmsSchema';
 import { buildBpmnSvg } from './bpmnBuilder';
 import { buildDemoFile } from './demoDocuments';
 import { DEMO_MANIFEST_NAME, IDemoManifest } from './demoManifest';
+import { parseProcessStatus } from '../core/status';
 
 /**
  * Legt den Demodatensatz an bzw. entfernt ihn wieder.
@@ -96,7 +97,7 @@ export class QmsDemoSeeder {
           QmsRoleId: roleIds[p.role],
           QmsProcessOwnerId: p.ownerIsCurrentUser ? me.Id : null,
           QmsProcessOrder: orderIn[orderKey],
-          QmsStatus: p.status,
+          QmsStatus: parseProcessStatus(p.status),
           QmsVersion: p.version,
           QmsValidFrom: monthsFromNow(-8),
           QmsNextReview: monthsFromNow(p.reviewInMonths),
@@ -129,6 +130,7 @@ export class QmsDemoSeeder {
         numbers[prefix] = (numbers[prefix] || 0) + 1;
         return `${prefix}${('00' + numbers[prefix]).slice(-3)}`;
       };
+      const releasedDocs: { id: number; title: string }[] = [];
       for (const p of DEMO_PROCESSES) {
         const meta: Record<string, unknown> = {
           QmsDocProcessId: processIds[p.title],
@@ -141,6 +143,7 @@ export class QmsDemoSeeder {
           const name: string = `${p.title.replace(/[\\/:*?"<>|#%]/g, '').replace(/\s+/g, '-')}.svg`;
           const up = await this._upload(libUrl, name, buildBpmnSvg(p.diagram), { ...meta, QmsDocType: 'Diagramm', QmsDocNumber: docNumber(p.key, 'Diagramm') }, 'approved');
           manifest.files.push(up.url);
+          releasedDocs.push({ id: up.id, title: name });
           diagrams++;
         }
         for (const doc of p.documents || []) {
@@ -149,6 +152,9 @@ export class QmsDemoSeeder {
             QmsDocNumber: doc.status === 'draft' ? null : docNumber(p.key, doc.type), QmsDocNorm: doc.norm || null }, doc.status);
           manifest.files.push(up.url);
           docIds[doc.name] = up.id;
+          if (doc.status === 'approved') {
+            releasedDocs.push({ id: up.id, title: doc.name });
+          }
           documents++;
         }
       }
@@ -164,26 +170,35 @@ export class QmsDemoSeeder {
       const requesterId: number | null = other ? other.id : null;
       const approvals: IList = sp.web.getList(this._svc.listUrl('approvals'));
       const processPage: string = `${this._svc.webAbsoluteUrl}/SitePages/Prozess.aspx`;
-      for (const p of DEMO_PROCESSES.filter(x => x.status === 'Freigegeben' && x.ownerIsCurrentUser)) {
+      // Freigabenachweis für alle freigegebenen Prozesse und Dokumente – bewusst ohne «Offerte erstellen»,
+      // damit das Cockpit die Plausibilitätsprüfung (Status ohne Freigabenachweis) zeigt.
+      for (const p of DEMO_PROCESSES.filter(x => x.status === 'Freigegeben' && x.key !== 'OFFERTE')) {
         const item: { Id: number } = await approvals.items.add({
-          Title: p.title, QmsApprovalTarget: 'Prozess', QmsApprovalItemId: processIds[p.title],
-          QmsApprovalItemUrl: `${processPage}?pid=${processIds[p.title]}`, QmsApprovalVersion: p.version, QmsApprovalStatus: 'Genehmigt',
+          Title: p.title, QmsApprovalTarget: 'process', QmsApprovalItemId: processIds[p.title],
+          QmsApprovalItemUrl: `${processPage}?pid=${processIds[p.title]}`, QmsApprovalVersion: p.version, QmsApprovalStatus: 'approved',
           QmsApprovalRequesterId: me.Id, QmsApprovalApproversId: [requesterId || me.Id], QmsApprovalDecidedById: requesterId || me.Id,
           QmsApprovalDecidedOn: monthsFromNow(-2), QmsApprovalRequestComment: 'Jährliche Überprüfung (Demodaten)', QmsApprovalComment: 'Geprüft, keine Änderungen nötig.'
         });
         track('approvals', item.Id);
       }
+      for (const doc of releasedDocs) {
+        track('approvals', (await approvals.items.add({
+          Title: doc.title, QmsApprovalTarget: 'document', QmsApprovalItemId: doc.id, QmsApprovalVersion: '1.0', QmsApprovalStatus: 'approved',
+          QmsApprovalRequesterId: me.Id, QmsApprovalApproversId: [requesterId || me.Id], QmsApprovalDecidedById: requesterId || me.Id,
+          QmsApprovalDecidedOn: monthsFromNow(-3), QmsApprovalComment: 'Freigegeben (Demodaten).'
+        })).Id);
+      }
       const pendingProcess: string = 'Bonität prüfen';
       track('approvals', (await approvals.items.add({
-        Title: pendingProcess, QmsApprovalTarget: 'Prozess', QmsApprovalItemId: processIds[pendingProcess],
-        QmsApprovalItemUrl: `${processPage}?pid=${processIds[pendingProcess]}`, QmsApprovalVersion: '1.0', QmsApprovalStatus: 'Ausstehend',
+        Title: pendingProcess, QmsApprovalTarget: 'process', QmsApprovalItemId: processIds[pendingProcess],
+        QmsApprovalItemUrl: `${processPage}?pid=${processIds[pendingProcess]}`, QmsApprovalVersion: '1.0', QmsApprovalStatus: 'pending',
         QmsApprovalRequesterId: requesterId, QmsApprovalApproversId: [me.Id], QmsApprovalRequestComment: 'Neue Kreditlimiten ergänzt (Demodaten).'
       })).Id);
       const pendingDoc: string = 'Prozessbeschreibung Kundenauftrag';
       if (docIds[pendingDoc]) {
         track('approvals', (await approvals.items.add({
-          Title: pendingDoc, QmsApprovalTarget: 'Dokument', QmsApprovalItemId: docIds[pendingDoc], QmsApprovalVersion: '1.0',
-          QmsApprovalStatus: 'Ausstehend', QmsApprovalRequesterId: requesterId, QmsApprovalApproversId: [me.Id],
+          Title: pendingDoc, QmsApprovalTarget: 'document', QmsApprovalItemId: docIds[pendingDoc], QmsApprovalVersion: '1.0',
+          QmsApprovalStatus: 'pending', QmsApprovalRequesterId: requesterId, QmsApprovalApproversId: [me.Id],
           QmsApprovalRequestComment: 'Bitte freigeben (Demodaten).'
         })).Id);
       }

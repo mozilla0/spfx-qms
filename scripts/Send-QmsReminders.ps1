@@ -112,7 +112,7 @@ try {
     # Prozesse
     foreach ($p in Get-Items 'Lists/QmsProzesse') {
         $due = $p['QmsNextReview']
-        if (-not $due -or $p['QmsStatus'] -eq 'Archiviert') { continue }
+        if (-not $due -or $p['QmsStatus'] -in @('archived', 'Archiviert')) { continue }
         $due = ([datetime]$due).ToLocalTime().Date
         if ($due -gt $horizon) { continue }
         $owners = if ($p['QmsProcessOwner']) { @($p['QmsProcessOwner']) } elseif ($p['QmsRole']) { $roleOwners[[int]$p['QmsRole'].LookupId] } else { @() }
@@ -141,7 +141,7 @@ try {
 
     # Offene Freigaben → Genehmigende
     foreach ($a in Get-Items 'Lists/QmsFreigaben') {
-        if ($a['QmsApprovalStatus'] -ne 'Ausstehend') { continue }
+        if ($a['QmsApprovalStatus'] -notin @('pending', 'Ausstehend')) { continue }  # ab v3 Codes, davor deutsche Texte
         foreach ($p in @($a['QmsApprovalApprovers'] | Where-Object { $_ -and $_.Email })) {
             $key = $p.Email.ToLowerInvariant()
             if (-not $perPerson.ContainsKey($key)) { $perPerson[$key] = @{ Name = $p.LookupValue; Email = $p.Email; Items = [System.Collections.Generic.List[object]]::new(); Approvals = [System.Collections.Generic.List[string]]::new() } }

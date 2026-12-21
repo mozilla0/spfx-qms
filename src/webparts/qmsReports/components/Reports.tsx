@@ -2,7 +2,7 @@ import * as React from 'react';
 import { QmsService, RawItem, toDate, toPerson } from '../../../common/QmsService';
 import { getListDef, QmsListKey } from '../../../common/qmsSchema';
 import { IQmsApproval, IQmsDocument, IQmsLandscape, IQmsProcess, IQmsRole } from '../../../common/models';
-import { cx, formatDate, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, useAsync } from '../../../common/ui/components';
+import { cx, formatDate, processStatusLabel, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, useAsync } from '../../../common/ui/components';
 import { QmsIcon, QmsIconName } from '../../../common/ui/QmsIcon';
 import { ISO_27001, ISO_9001, INormClause, parseNormRefs, QmsStandard, refCovers, REGISTER_EVIDENCE } from '../../../common/norms';
 import { formatKpiValue, kpiState } from '../../../common/kpis';
@@ -123,7 +123,7 @@ const stateTone = (s: string): 'ok' | 'warn' | 'bad' | 'none' =>
 
 const Coverage: React.FC<{ data: IReportData; processPageUrl: string; standard: QmsStandard }> = ({ data, processPageUrl, standard }) => {
   const catalog: INormClause[] = standard === '9001' ? ISO_9001 : ISO_27001;
-  const procs: IQmsProcess[] = data.landscape.processes.filter(p => p.status !== 'Archiviert');
+  const procs: IQmsProcess[] = data.landscape.processes.filter(p => p.status !== 'archived');
   const rows = catalog.map(c => {
     const p: IQmsProcess[] = procs.filter(x => parseNormRefs(x.normReference).some(r => r.standard === standard && refCovers(r.clause, c.id)));
     const d: IQmsDocument[] = data.documents.filter(x => parseNormRefs(x.normReference).some(r => r.standard === standard && refCovers(r.clause, c.id)));
@@ -176,7 +176,7 @@ const ManagementReview: React.FC<{ data: IReportData; from: Date; to: Date }> = 
   const improvements: RawItem[] = actions.filter(a => a.QmsActionType === 'Verbesserung' && a.QmsRegisterStatus !== 'Wirksam');
   const kpis: RawItem[] = reg('kpis');
   const audits: RawItem[] = reg('audits').filter(a => inRange(a.QmsAuditDate, from, to));
-  const procs: IQmsProcess[] = data.landscape.processes.filter(p => p.status !== 'Archiviert');
+  const procs: IQmsProcess[] = data.landscape.processes.filter(p => p.status !== 'archived');
   const overdueProcs: IQmsProcess[] = procs.filter(p => p.nextReview && p.nextReview.getTime() < Date.now());
   const suppliers: RawItem[] = reg('suppliers');
   const incidents: RawItem[] = reg('incidents').filter(i => inRange(i.QmsIncidentDate, from, to));
@@ -217,10 +217,10 @@ const ManagementReview: React.FC<{ data: IReportData; from: Date; to: Date }> = 
       )}
       <h3>3.2 {t('Prozesse und dokumentierte Information')}</h3>
       <div className="qrp-stats">
-        <Stat label={t('Prozesse freigegeben')} value={procs.filter(p => p.status === 'Freigegeben').length} />
-        <Stat label={t('in Prüfung / Entwurf')} value={procs.filter(p => p.status !== 'Freigegeben').length} />
+        <Stat label={t('Prozesse freigegeben')} value={procs.filter(p => p.status === 'approved').length} />
+        <Stat label={t('in Prüfung / Entwurf')} value={procs.filter(p => p.status !== 'approved').length} />
         <Stat label={t('Überprüfung überfällig')} value={overdueProcs.length} />
-        <Stat label={t('Freigaben im Zeitraum')} value={data.approvals.filter(a => a.status === 'Genehmigt' && a.decidedOn && a.decidedOn >= from && a.decidedOn <= to).length} />
+        <Stat label={t('Freigaben im Zeitraum')} value={data.approvals.filter(a => a.status === 'approved' && a.stage !== 'review' && a.decidedOn && a.decidedOn >= from && a.decidedOn <= to).length} />
       </div>
       {overdueProcs.length > 0 && <p>{t('Überfällig')}: {overdueProcs.map(p => p.title).join(', ')}</p>}
       <h3>3.3 {t('Kundenzufriedenheit und Rückmeldungen interessierter Parteien')}</h3>
@@ -304,7 +304,7 @@ const AuditReport: React.FC<{ data: IReportData; audit?: RawItem; processPageUrl
         <table>
           <thead><tr><th>{t('Prozess')}</th><th>{t('Prozesseigner')}</th><th>{t('Status')}</th><th>{t('Version')}</th><th>{t('Nächste Überprüfung')}</th><th>{t('Dokumente')}</th></tr></thead>
           <tbody>{procs.map(p => <tr key={p.id}><td><a href={processUrl(processPageUrl, p.id)}>{p.title}</a></td><td>{p.owner ? p.owner.title : ''}</td>
-            <td>{t(p.status || '')}</td><td>{p.version || ''}</td><td>{formatDate(p.nextReview)}</td>
+            <td>{processStatusLabel(p.status)}</td><td>{p.version || ''}</td><td>{formatDate(p.nextReview)}</td>
             <td>{data.documents.filter(d => d.process && d.process.id === p.id).length}</td></tr>)}</tbody>
         </table>
       )}
@@ -328,7 +328,7 @@ const AuditReport: React.FC<{ data: IReportData; audit?: RawItem; processPageUrl
 // --- RACI --------------------------------------------------------------------------
 
 const Raci: React.FC<{ data: IReportData; processPageUrl: string }> = ({ data, processPageUrl }) => {
-  const procs: IQmsProcess[] = data.landscape.processes.filter(p => p.status !== 'Archiviert');
+  const procs: IQmsProcess[] = data.landscape.processes.filter(p => p.status !== 'archived');
   const groupRole = (p: IQmsProcess): number | undefined => {
     const g = data.landscape.groups.filter(x => p.group && x.id === p.group.id)[0];
     return g && g.role ? g.role.id : undefined;

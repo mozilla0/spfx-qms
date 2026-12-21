@@ -5,7 +5,7 @@ import { IQmsApproval, IQmsDocument } from '../../../common/models';
 import { IQmsTaskData, loadTaskData } from '../../../common/qmsTasks';
 import { fileOpenUrl } from '../../../common/links';
 import { DocumentLightbox, useDocumentPreview } from '../../../common/ui/DocumentLightbox';
-import { cx, errorMessage, formatDate, qmsStyles, QmsButton, QmsCard, QmsChip, QmsError, QmsFileBadge, QmsSkeleton, useAsync } from '../../../common/ui/components';
+import { approvalTargetLabel, cx, errorMessage, formatDate, qmsStyles, QmsButton, QmsCard, QmsChip, QmsError, QmsFileBadge, QmsSkeleton, useAsync } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from '../../../common/ui/Dashboard.module.scss';
 import { t } from '../../../common/i18n';
@@ -73,8 +73,8 @@ const DecisionCard: React.FC<{
           </div>} />
       )}
       <div className={styles.decisionHead}>
-        <QmsChip tone="warning" dot>{t(approval.target)}</QmsChip>
-        {approval.stage === 'Prüfung' && <QmsChip tone="info">{t('Prüfung')}</QmsChip>}
+        <QmsChip tone="warning" dot>{approvalTargetLabel(approval.target)}</QmsChip>
+        {approval.stage === 'review' && <QmsChip tone="info">{t('Prüfung')}</QmsChip>}
         {doc && doc.docNumber && <QmsChip>{doc.docNumber}</QmsChip>}
         <a className={styles.itemTitle} href={href} target="_blank" rel="noopener noreferrer" data-interception="off"
           title={doc ? strings.PreviewHint : undefined} onClick={openDoc}>{approval.title}</a>
@@ -154,7 +154,7 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
           <div className={styles.list}>
             {d.toDecide.map(a => (
               <DecisionCard key={a.id} approval={a} workflow={workflow} service={service} anchor={anchorRef} onDone={refresh}
-                doc={a.target === 'Dokument' && allDocs.data ? allDocs.data.filter(x => x.id === a.itemId)[0] : undefined} />
+                doc={a.target === 'document' && allDocs.data ? allDocs.data.filter(x => x.id === a.itemId)[0] : undefined} />
             ))}
           </div>
         </section>

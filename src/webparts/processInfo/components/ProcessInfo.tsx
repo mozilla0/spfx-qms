@@ -2,7 +2,7 @@ import * as React from 'react';
 import { QmsService } from '../../../common/QmsService';
 import { IQmsCategory, IQmsLandscape, IQmsRole } from '../../../common/models';
 import {
-  formatDate, QmsButton, QmsCard, QmsChip, QmsError, QmsMeta, QmsPerson, QmsSkeleton, statusTone, useAsync
+  formatDate, QmsButton, QmsCard, QmsChip, QmsError, QmsMeta, QmsPerson, QmsSkeleton, processStatusLabel, statusTone, useAsync
 } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import { QmsNoProcess } from '../../../common/ui/QmsNoProcess';
@@ -73,7 +73,7 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
   const category: IQmsCategory | undefined = data && group ? data.categories.filter(c => c.key === group.categoryKey)[0] : undefined;
   const role: IQmsRole | undefined = roles.data && process.role ? roles.data.filter(r => r.id === process.role!.id)[0] : undefined;
   const overdue: boolean = !!process.nextReview && process.nextReview.getTime() < Date.now();
-  const subProcesses: IQmsProcess[] = data ? data.processes.filter(p => p.parent && p.parent.id === process.id && p.status !== 'Archiviert') : [];
+  const subProcesses: IQmsProcess[] = data ? data.processes.filter(p => p.parent && p.parent.id === process.id && p.status !== 'archived') : [];
 
   const breadcrumb: React.ReactNode = (
     <span className={styles.breadcrumb}>
@@ -91,7 +91,7 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
       title={process.title}
       subtitle={breadcrumb}
       actions={<>
-        {process.status && <QmsChip tone={statusTone(process.status)} dot>{t(process.status)}</QmsChip>}
+        {process.status && <QmsChip tone={statusTone(process.status)} dot>{processStatusLabel(process.status)}</QmsChip>}
         {process.version && <QmsChip>{strings.InfoVersionShort} {process.version}</QmsChip>}
         <QmsButton variant="subtle" icon="edit" onClick={() => setEditing(true)}>{strings.Edit}</QmsButton>
       </>}

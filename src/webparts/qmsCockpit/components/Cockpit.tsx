@@ -5,9 +5,14 @@ import { riskScore } from '../../../common/registers';
 import { kpiState } from '../../../common/kpis';
 import { t } from '../../../common/i18n';
 import { withParam } from '../../../common/links';
-import { cx, formatDate, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, QmsTone, useAsync } from '../../../common/ui/components';
+import {
+  APPROVAL_TONES, approvalTargetLabel, cx, formatDate, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, QmsTone, useAsync
+} from '../../../common/ui/components';
 import { QmsIcon, QmsIconName } from '../../../common/ui/QmsIcon';
-import { APPROVAL_TONES } from '../../../common/ui/ApprovalPanel';
+import { findIntegrityIssues, IIntegrityIssue } from '../../../common/core/integrity';
+import { isReleased } from '../../../common/qmsTasks';
+import { AuditExportDialog } from './AuditExportDialog';
+import { integrityLabel } from '../../../common/audit/integrityLabel';
 import styles from '../../../common/ui/Dashboard.module.scss';
 import * as strings from 'QmsStrings';
 
@@ -36,6 +41,9 @@ export const Cockpit: React.FC<ICockpitProps> = props => {
   const data = useAsync<IQmsTaskData>(() => loadTaskData(service,
     { mineOnly: false, horizonDays: props.horizonDays, processPageUrl: props.processPageUrl }, force > 0), [service, force]);
   const [showAll, setShowAll] = React.useState<boolean>(false);
+  const [showExport, setShowExport] = React.useState<boolean>(false);
+  const backend = useAsync<boolean>(() => service.hasBackend(), [service]);
+  const landscape = useAsync(() => service.getLandscape(force > 0), [service, force]);
 
   if (data.loading && !data.data) {
     return <QmsCard icon="layers" title={props.title || strings.CockpitTitle}><QmsSkeleton blocks={2} lines={2} /></QmsCard>;
@@ -50,7 +58,11 @@ export const Cockpit: React.FC<ICockpitProps> = props => {
   const now: number = Date.now();
 
   const overdue = d.due.filter(x => x.overdue);
-  const pending = d.approvals.filter(a => a.status === 'Ausstehend');
+  const pending = d.approvals.filter(a => a.status === 'pending');
+  const issues: IIntegrityIssue[] = landscape.data ? findIntegrityIssues(
+    landscape.data.processes.map(p => ({ id: p.id, title: p.title, status: p.status, version: p.version })),
+    d.documents.map(doc => ({ id: doc.id, title: doc.title || doc.name, released: doc.moderationStatus !== undefined && isReleased(doc) })),
+    d.approvals.map(a => ({ id: a.id, target: a.target, itemId: a.itemId, status: a.status, version: a.version, stage: a.stage }))) : [];
   const openActions = reg('actions').filter(r => ['Offen', 'In Arbeit', 'Umgesetzt'].indexOf(r.QmsRegisterStatus) >= 0);
   const lateActions = openActions.filter(r => { const t = toDate(r.QmsDueDate); return !!t && t.getTime() < now; });
   const soa = reg('soa').filter(r => r.QmsApplicable !== 'Nein');
@@ -84,13 +96,22 @@ export const Cockpit: React.FC<ICockpitProps> = props => {
     { label: strings.CockpitAcks, value: ack.rate === undefined ? '–' : `${ack.rate} %`, sub: strings.CockpitAcksSub.replace('{0}', String(ack.rows.length)),
       tone: ack.rate === undefined || ack.rate >= 90 ? 'success' : 'warning', icon: 'document', href: link('acks') },
     { label: strings.CockpitAudit, value: nextAudit ? formatDate(toDate(nextAudit.QmsAuditDate)) : '–',
-      sub: nextAudit ? nextAudit.Title : strings.CockpitAuditNone, tone: 'primary', icon: 'search', href: link('audits') }
+      sub: nextAudit ? nextAudit.Title : strings.CockpitAuditNone, tone: 'primary', icon: 'search', href: link('audits') },
+    { label: strings.CockpitIntegrity, value: landscape.data ? String(issues.length) : '–', sub: strings.CockpitIntegritySub,
+      tone: issues.length > 0 ? 'danger' : 'success', icon: 'shield' }
   ];
   const dueList = showAll ? d.due : d.due.slice(0, 8);
 
   return (
     <QmsCard icon="layers" title={props.title || strings.CockpitTitle} subtitle={strings.CockpitSubtitle}
-      actions={<QmsButton variant="subtle" icon="refresh" title={strings.Refresh} onClick={() => { service.invalidate('approvals', 'acks', 'docs', 'register', 'landscape'); setForce(f => f + 1); }} />}>
+      actions={<>
+        {backend.data !== undefined && (backend.data
+          ? <QmsChip tone="success" dot title={strings.BackendActiveText}>{strings.BackendActive}</QmsChip>
+          : <QmsChip tone="warning" dot title={strings.BackendSimpleModeText}>{strings.BackendSimpleMode}</QmsChip>)}
+        <QmsButton variant="subtle" icon="download" title={strings.AuditExport} onClick={() => setShowExport(true)} />
+        <QmsButton variant="subtle" icon="refresh" title={strings.Refresh} onClick={() => { service.invalidate('approvals', 'acks', 'docs', 'register', 'landscape'); setForce(f => f + 1); }} />
+      </>}>
+      {showExport && <AuditExportDialog service={service} processPageUrl={props.processPageUrl} onClose={() => setShowExport(false)} />}
       <div className={styles.tiles}>
         {tiles.map(t => {
           const content: React.ReactNode = <>
@@ -139,16 +160,36 @@ export const Cockpit: React.FC<ICockpitProps> = props => {
                     <span className={styles.itemMain}>
                       <span className={styles.itemTitle}>{a.title}</span>
                       <span className={styles.itemMeta}>
-                        {[t(a.target), a.stage === 'Prüfung' ? t('Prüfung') : undefined, a.version && `v${a.version}`, a.requester && a.requester.title, `→ ${a.approvers.map(p => p.title).join(', ')}`].filter(Boolean).join(' · ')}
+                        {[approvalTargetLabel(a.target), a.stage === 'review' ? t('Prüfung') : undefined, a.version && `v${a.version}`, a.requester && a.requester.title, `→ ${a.approvers.map(p => p.title).join(', ')}`].filter(Boolean).join(' · ')}
                       </span>
                     </span>
-                    <span className={styles.itemEnd}><QmsChip tone={APPROVAL_TONES[a.status]}>{formatDate(a.created)}</QmsChip></span>
+                    <span className={styles.itemEnd}><QmsChip tone={APPROVAL_TONES.pending}>{formatDate(a.created)}</QmsChip></span>
                   </a>
                 ))}
               </div>
             )}
         </section>
       </div>
+
+      {issues.length > 0 && (
+        <section>
+          <h3 className={styles.panelTitle}><QmsIcon name="warning" size={14} /> {strings.CockpitIntegrityTitle}</h3>
+          <p className={styles.itemMeta}>{strings.CockpitIntegrityText}</p>
+          <div className={styles.list}>
+            {issues.slice(0, showAll ? issues.length : 8).map(issue => (
+              <div key={`${issue.target}-${issue.itemId}`} className={styles.item}>
+                <span className={styles.itemMain}>
+                  <span className={styles.itemTitle}>{issue.title}</span>
+                  <span className={styles.itemMeta}>
+                    {[approvalTargetLabel(issue.target), integrityLabel(issue)].join(' · ')}
+                  </span>
+                </span>
+                <span className={styles.itemEnd}><QmsChip tone="danger" dot>#{issue.itemId}</QmsChip></span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </QmsCard>
   );
 };

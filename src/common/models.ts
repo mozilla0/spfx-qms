@@ -1,4 +1,5 @@
 /** Fachliche Modelle des QMS. Alle Daten stammen direkt aus den SharePoint-Listen (REST), nicht aus dem Suchindex. */
+import { ApprovalStageCode, ApprovalStatusCode, ApprovalTargetCode, ProcessStatusCode } from './core/status';
 
 export interface IQmsPerson {
   id: number;
@@ -37,7 +38,8 @@ export interface IQmsProcessGroup {
   role?: IQmsLookup;
 }
 
-export type QmsStatus = 'Entwurf' | 'In Prüfung' | 'Freigegeben' | 'Archiviert';
+/** Prozessstatus als Code (Anzeige über die Sprachdateien). */
+export type QmsStatus = ProcessStatusCode;
 
 export interface IQmsProcess {
   id: number;
@@ -49,7 +51,7 @@ export interface IQmsProcess {
   role?: IQmsLookup;
   owner?: IQmsPerson;
   order: number;
-  status?: QmsStatus | string;
+  status?: QmsStatus;
   version?: string;
   validFrom?: Date;
   nextReview?: Date;
@@ -110,17 +112,18 @@ export interface IQmsCurrentUser extends IQmsPerson {
   loginName: string;
 }
 
-export type QmsApprovalStatus = 'Ausstehend' | 'Genehmigt' | 'Abgelehnt' | 'Zurückgezogen';
-export type QmsApprovalTarget = 'Prozess' | 'Dokument';
+export type QmsApprovalStatus = ApprovalStatusCode;
+export type QmsApprovalTarget = ApprovalTargetCode;
 
 export interface IQmsApproval {
   id: number;
   title: string;
-  target: QmsApprovalTarget;
+  /** undefined = unbekannter Wert in der Liste (wird ignoriert). */
+  target?: QmsApprovalTarget;
   itemId: number;
   itemUrl?: string;
   version?: string;
-  status: QmsApprovalStatus;
+  status?: QmsApprovalStatus;
   requester?: IQmsPerson;
   approvers: IQmsPerson[];
   requestComment?: string;
@@ -128,8 +131,8 @@ export interface IQmsApproval {
   decidedOn?: Date;
   comment?: string;
   created?: Date;
-  /** «Prüfung» (Stufe 1 bei zweistufiger Freigabe) oder «Freigabe». */
-  stage?: string;
+  /** «review» = Prüfung (Stufe 1 bei zweistufiger Freigabe), «approval» = Freigabe. */
+  stage?: ApprovalStageCode;
 }
 
 export interface IQmsAck {
