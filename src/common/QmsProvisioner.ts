@@ -318,14 +318,30 @@ export class QmsProvisioner {
     const store: { id: string; defaultLanguageTag: string } = await this._v21Get('termStore');
     const lang: string = store.defaultLanguageTag || 'de-DE';
 
-    let termSetId: string | undefined = (options.termSetId || '').trim() || undefined;
+    const givenId: string | undefined = (options.termSetId || '').trim() || undefined;
+    let termSetId: string | undefined;
+    let group: { id: string; displayName?: string } | undefined;
+    if (givenId) {
+      // Angegebene ID: Term Set – oder Term-Gruppe (häufige Verwechslung im Admin Center)
+      if (await this._v21Exists(`termStore/sets/${givenId}`)) {
+        termSetId = givenId;
+      } else if (await this._v21Exists(`termStore/groups/${givenId}`)) {
+        group = await this._v21Get(`termStore/groups/${givenId}`);
+        log(`Die ID gehört zur Term-Gruppe «${group!.displayName}», nicht zu einem Term Set – das Term Set wird in dieser Gruppe gesucht bzw. erstellt.`, 'warning');
+      } else {
+        throw new Error(`Weder ein Term Set noch eine Term-Gruppe mit der ID ${givenId} gefunden. ` +
+          'Im Admin Center unter Terminologiespeicher das Term Set anklicken und dessen «Eindeutiger Bezeichner» kopieren – oder das Feld leer lassen.');
+      }
+    }
     if (!termSetId) {
       const groupName: string = options.termGroupName || QMS_TERMGROUP_NAME;
       const setName: string = options.termSetName || QMS_TERMSET_NAME;
-      const groups: { value: { id: string; displayName: string }[] } = await this._v21Get('termStore/groups');
-      let group: { id: string } | undefined = groups.value.filter(g => g.displayName === groupName)[0];
       if (!group) {
-        group = await this._v21Post('termStore/groups', { displayName: groupName });
+        const groups: { value: { id: string; displayName: string }[] } = await this._v21Get('termStore/groups');
+        group = groups.value.filter(g => g.displayName === groupName)[0];
+      }
+      if (!group) {
+        group = await this._v21Post('termStore/groups', { displayName: groupName }, 'Term-Gruppe erstellen (nur Term-Store-Admins)');
         log(`Term-Gruppe «${groupName}» erstellt.`, 'success');
       }
       const sets: { value: { id: string; localizedNames: { name: string }[] }[] } =
@@ -335,8 +351,10 @@ export class QmsProvisioner {
         set = await this._v21Post('termStore/sets', {
           parentGroup: { id: group!.id },
           localizedNames: [{ languageTag: lang, name: setName }]
-        });
+        }, `Term Set in der Gruppe «${group!.displayName || groupName}» erstellen (Term-Store-Admin, Gruppenleiter oder Mitwirkende)`);
         log(`Term Set «${setName}» erstellt.`, 'success');
+      } else {
+        log(`Term Set «${setName}» gefunden.`);
       }
       termSetId = set!.id;
     }
@@ -355,7 +373,7 @@ export class QmsProvisioner {
           { key: QMS_TERMPROP_ORDER, value: String(i + 1) },
           { key: QMS_TERMPROP_STYLE, value: cat.style }
         ]
-      });
+      }, 'Begriffe im Term Set erstellen');
       log(`Term «${cat.label}» erstellt.`, 'success');
     }
     log('Term Set bereit.', 'success');
@@ -369,20 +387,33 @@ export class QmsProvisioner {
     return this._json(response, path);
   }
 
-  private async _v21Post(path: string, body: unknown): Promise<any> {
+  private async _v21Exists(path: string): Promise<boolean> {
+    const response: SPHttpClientResponse = await this._context.spHttpClient.get(
+      `${this._svc.webAbsoluteUrl}/_api/v2.1/${path}`, SPHttpClient.configurations.v1);
+    if (response.status === 404 || response.status === 400) {
+      return false;
+    }
+    await this._json(response, path);
+    return true;
+  }
+
+  private async _v21Post(path: string, body: unknown, step?: string): Promise<any> {
     const response: SPHttpClientResponse = await this._context.spHttpClient.post(
       `${this._svc.webAbsoluteUrl}/_api/v2.1/${path}`, SPHttpClient.configurations.v1, {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body)
       });
-    return this._json(response, path);
+    return this._json(response, path, step);
   }
 
-  private async _json(response: SPHttpClientResponse, path: string): Promise<any> {
+  private async _json(response: SPHttpClientResponse, path: string, step?: string): Promise<any> {
     if (!response.ok) {
       const text: string = await response.text();
       if (response.status === 401 || response.status === 403) {
-        throw new Error('Keine Berechtigung im Term Store. Entweder als Term-Store-Admin ausführen, ' +
+        const pageUser: { loginName?: string; displayName?: string } | undefined = this._context.pageContext?.user;
+        const user: string = (pageUser && (pageUser.loginName || pageUser.displayName)) || 'unbekannt';
+        throw new Error(`Keine Berechtigung im Term Store${step ? ` beim Schritt «${step}»` : ''} (angemeldet als ${user}). ` +
+          'Dieses Konto als Term-Store-Admin oder in der Term-Gruppe als Gruppenleiter/Mitwirkende eintragen, ' +
           'ein bestehendes Term Set (ID) angeben oder den Modus «Auswahlspalte» wählen.');
       }
       throw new Error(`Term Store (${path}): ${response.status} ${text.substring(0, 200)}`);
