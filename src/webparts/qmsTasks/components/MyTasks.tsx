@@ -18,8 +18,17 @@ export interface IMyTasksProps {
 }
 
 /** Entscheid über einen Freigabeantrag direkt aus der Aufgabenliste. */
-const DecisionCard: React.FC<{ approval: IQmsApproval; workflow: QmsWorkflow; onDone: (msg: string) => void }> = ({ approval, workflow, onDone }) => {
+const DecisionCard: React.FC<{
+  approval: IQmsApproval;
+  workflow: QmsWorkflow;
+  service: QmsService;
+  /** Bei Dokument-Freigaben: das Dokument für die Vorschau. */
+  doc?: IQmsDocument;
+  anchor: React.RefObject<HTMLElement>;
+  onDone: (msg: string) => void;
+}> = ({ approval, workflow, service, doc, anchor, onDone }) => {
   const [comment, setComment] = React.useState<string>('');
+  const [preview, setPreview] = React.useState<boolean>(false);
   const [busy, setBusy] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | undefined>(undefined);
   const decide = async (approve: boolean): Promise<void> => {
@@ -27,6 +36,7 @@ const DecisionCard: React.FC<{ approval: IQmsApproval; workflow: QmsWorkflow; on
     setError(undefined);
     try {
       const result = await workflow.decide(approval, approve, comment);
+      setPreview(false);
       onDone((approve ? strings.ApprovalApprovedDone : strings.ApprovalDeniedDone) + (result.mailSent ? '' : ` ${strings.ApprovalMailSkipped}`));
     } catch (e) {
       setError(errorMessage(e));
@@ -34,11 +44,37 @@ const DecisionCard: React.FC<{ approval: IQmsApproval; workflow: QmsWorkflow; on
       setBusy(false);
     }
   };
+  const openDoc = (e: React.MouseEvent): void => {
+    if (!doc || e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) {
+      return;
+    }
+    e.preventDefault();
+    setPreview(true);
+  };
+  const href: string = doc ? fileOpenUrl(doc.serverRelativeUrl, doc.extension) : (approval.itemUrl || '#');
+  const actions = (inLightbox: boolean): React.ReactNode => (
+    <>
+      {inLightbox && (
+        <textarea className={qmsStyles.textarea} rows={1} value={comment} placeholder={strings.ApprovalDecisionPlaceholder}
+          aria-label={strings.ApprovalComment} onChange={e => setComment(e.target.value)} style={{ flex: '1 1 auto', margin: 0 }} />
+      )}
+      <QmsButton variant="primary" icon="check" disabled={busy} onClick={() => decide(true)}>{strings.ApprovalApprove}</QmsButton>
+      <QmsButton icon="close" disabled={busy} onClick={() => decide(false)}>{strings.ApprovalReject}</QmsButton>
+    </>
+  );
   return (
     <div className={styles.decision}>
+      {preview && doc && (
+        <DocumentLightbox service={service} doc={doc} anchor={anchor} onClose={() => setPreview(false)}
+          footer={<div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
+            {actions(true)}
+            {error && <span className={cx(qmsStyles.inlineMessage, qmsStyles.inlineMessageError)}>{error}</span>}
+          </div>} />
+      )}
       <div className={styles.decisionHead}>
         <QmsChip tone="warning" dot>{approval.target}</QmsChip>
-        <a className={styles.itemTitle} href={approval.itemUrl || '#'} target="_blank" rel="noopener noreferrer" data-interception="off">{approval.title}</a>
+        <a className={styles.itemTitle} href={href} target="_blank" rel="noopener noreferrer" data-interception="off"
+          title={doc ? strings.PreviewHint : undefined} onClick={openDoc}>{approval.title}</a>
         {approval.version && <QmsChip>v{approval.version}</QmsChip>}
       </div>
       <span className={styles.itemMeta}>
@@ -48,9 +84,10 @@ const DecisionCard: React.FC<{ approval: IQmsApproval; workflow: QmsWorkflow; on
       <textarea className={qmsStyles.textarea} rows={2} value={comment} placeholder={strings.ApprovalDecisionPlaceholder}
         aria-label={strings.ApprovalComment} onChange={e => setComment(e.target.value)} />
       <div className={styles.decisionActions}>
-        <QmsButton variant="primary" icon="check" disabled={busy} onClick={() => decide(true)}>{strings.ApprovalApprove}</QmsButton>
-        <QmsButton icon="close" disabled={busy} onClick={() => decide(false)}>{strings.ApprovalReject}</QmsButton>
-        <QmsButton variant="subtle" icon="external" href={approval.itemUrl} target="_blank">{strings.DocsOpen}</QmsButton>
+        {actions(false)}
+        {doc
+          ? <QmsButton variant="subtle" icon="document" onClick={() => setPreview(true)}>{strings.PreviewShow}</QmsButton>
+          : <QmsButton variant="subtle" icon="external" href={href} target="_blank">{strings.DocsOpen}</QmsButton>}
       </div>
       {error && <div className={cx(qmsStyles.inlineMessage, qmsStyles.inlineMessageError)}>{error}</div>}
     </div>
@@ -63,6 +100,7 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
   const [force, setForce] = React.useState<number>(0);
   const [message, setMessage] = React.useState<string | undefined>(undefined);
   const { previewDoc, openPreview, closePreview, anchorRef } = useDocumentPreview();
+  const allDocs = useAsync<IQmsDocument[]>(() => service.getAllDocuments().catch(() => []), [service]);
   const data = useAsync<IQmsTaskData>(() => loadTaskData(service,
     { mineOnly: true, horizonDays: props.horizonDays, processPageUrl: props.processPageUrl }, force > 0), [service, force]);
   const refresh = (msg?: string): void => {
@@ -95,7 +133,7 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
   return (
     <div ref={anchorRef}>
     {previewDoc && (
-      <DocumentLightbox service={service} doc={previewDoc} anchor={anchorRef.current} onClose={closePreview}
+      <DocumentLightbox service={service} doc={previewDoc} anchor={anchorRef} onClose={closePreview}
         footer={d.acksOpen.some(x => x.id === previewDoc.id)
           ? <QmsButton variant="primary" icon="check" onClick={() => acknowledge(previewDoc)}>{strings.AckConfirm}</QmsButton> : undefined} />
     )}
@@ -111,7 +149,10 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
         <section className={styles.section}>
           <h3 className={styles.panelTitle}><QmsIcon name="shield" size={14} /> {strings.TasksDecide} · {d.toDecide.length}</h3>
           <div className={styles.list}>
-            {d.toDecide.map(a => <DecisionCard key={a.id} approval={a} workflow={workflow} onDone={refresh} />)}
+            {d.toDecide.map(a => (
+              <DecisionCard key={a.id} approval={a} workflow={workflow} service={service} anchor={anchorRef} onDone={refresh}
+                doc={a.target === 'Dokument' && allDocs.data ? allDocs.data.filter(x => x.id === a.itemId)[0] : undefined} />
+            ))}
           </div>
         </section>
       )}

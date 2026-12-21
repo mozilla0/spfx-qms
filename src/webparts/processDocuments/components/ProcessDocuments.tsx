@@ -141,7 +141,7 @@ export const ProcessDocuments: React.FC<IProcessDocumentsProps> = props => {
   return (
     <div ref={anchorRef}>
     {previewDoc && (
-      <DocumentLightbox service={service} doc={previewDoc} anchor={anchorRef.current} onClose={closePreview}
+      <DocumentLightbox service={service} doc={previewDoc} anchor={anchorRef} onClose={closePreview}
         footer={previewNeedsAck ? (previewAcked
           ? <QmsChip tone="success"><QmsIcon name="check" size={12} />{strings.AckDone}</QmsChip>
           : <QmsButton variant="primary" icon="check" disabled={ackBusy || !me} onClick={acknowledgePreview}>{strings.AckConfirm}</QmsButton>) : undefined} />

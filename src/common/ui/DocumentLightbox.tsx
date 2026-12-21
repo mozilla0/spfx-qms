@@ -11,7 +11,7 @@ export interface IDocumentLightboxProps {
   service: QmsService;
   doc: IQmsDocument;
   /** Element im Webpart, von dem Farbschema und Hell/Dunkel übernommen werden. */
-  anchor: HTMLElement | null;
+  anchor: React.RefObject<HTMLElement>;
   onClose: () => void;
   /** Optionale Aktion in der Fusszeile, z. B. «Gelesen bestätigen». */
   footer?: React.ReactNode;
@@ -47,8 +47,9 @@ function parseCsv(text: string): string[][] {
 }
 
 /** Übernimmt die Farbschema-Variablen und den Dunkelmodus des Webparts für das Overlay. */
-function useThemeFrom(anchor: HTMLElement | null): { style: React.CSSProperties; dark: boolean } {
+function useThemeFrom(anchorRef: React.RefObject<HTMLElement>): { style: React.CSSProperties; dark: boolean } {
   return React.useMemo(() => {
+    const anchor: HTMLElement | null = anchorRef.current;
     const style: Record<string, string> = {};
     let dark: boolean = false;
     let node: HTMLElement | null = anchor;
@@ -65,7 +66,7 @@ function useThemeFrom(anchor: HTMLElement | null): { style: React.CSSProperties;
       node = node.parentElement;
     }
     return { style: style as React.CSSProperties, dark };
-  }, [anchor]);
+  }, [anchorRef]);
 }
 
 const TextPreview: React.FC<{ service: QmsService; doc: IQmsDocument; kind: PreviewKind }> = ({ service, doc, kind }) => {

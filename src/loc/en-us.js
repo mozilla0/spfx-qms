@@ -135,6 +135,7 @@ define([], function () {
     PreviewFailed: "Die Vorschau konnte nicht geladen werden. Öffne das Dokument in einem neuen Tab.",
     PreviewHint: "Vorschau öffnen (Strg+Klick: neuer Tab)",
     PreviewOpen: "In neuem Tab öffnen",
+    PreviewShow: "Vorschau",
     PreviewTruncated: "Es werden die ersten {0} Zeilen angezeigt.",
     ProcessNotFoundText: "Für «{0}» wurde kein Prozess gefunden.",
     ProcessNotFoundTitle: "Prozess nicht gefunden",

@@ -134,6 +134,7 @@ declare interface IQmsStrings {
   PreviewFailed: string;
   PreviewHint: string;
   PreviewOpen: string;
+  PreviewShow: string;
   PreviewTruncated: string;
   ProcessNotFoundText: string;
   ProcessNotFoundTitle: string;
