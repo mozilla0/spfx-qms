@@ -27,6 +27,9 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   --qms-selected: var(--qms-theme-selected, var(--qms-ink));
   --qms-on-selected: var(--qms-theme-on-selected, var(--qms-on-ink));
   --qms-selected-line: var(--qms-theme-selected-line, var(--qms-accent));
+  --qms-canvas-primary: var(--qms-theme-canvas-primary, var(--qms-primary));
+  --qms-canvas-faint: var(--qms-theme-canvas-faint, var(--qms-primary-faint));
+  --qms-canvas-soft: var(--qms-theme-canvas-soft, var(--qms-primary-soft));
   --qms-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 16px rgba(16, 24, 40, .06);
   --qms-shadow-hover: 0 2px 4px rgba(16, 24, 40, .06), 0 12px 28px rgba(16, 24, 40, .10);
   --qms-success: #0f7b4f;
@@ -84,6 +87,9 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   --qms-bar-done: #4cc38a;
   --qms-bar-part: #f2c14e;
   --qms-bar-open: rgba(255, 120, 110, .45);
+  --qms-canvas-primary: var(--qms-theme-canvas-primary, #2b6cb0);
+  --qms-canvas-faint: var(--qms-theme-canvas-faint, #e8f0f8);
+  --qms-canvas-soft: var(--qms-theme-canvas-soft, #d3e2f1);
   color-scheme: dark;
 }
 

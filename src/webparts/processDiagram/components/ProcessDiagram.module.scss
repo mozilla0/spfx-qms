@@ -73,10 +73,11 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   rect, ellipse, circle, polygon, path {
     transition: fill .15s $ease, stroke .15s $ease;
   }
-  rect, ellipse, polygon { stroke: var(--qms-primary) !important; stroke-width: 3px !important; }
-  rect { fill: var(--qms-primary-faint) !important; }
+  // Das Diagramm liegt immer auf weisser Fläche – darum eigene, helle Hervorhebungsfarben (auch im Dunkelmodus)
+  rect, ellipse, polygon { stroke: var(--qms-canvas-primary) !important; stroke-width: 3px !important; }
+  rect { fill: var(--qms-canvas-faint) !important; }
   &:hover rect, &:focus rect, &:hover ellipse, &:focus ellipse, &:hover polygon, &:focus polygon {
-    fill: var(--qms-primary-soft) !important;
+    fill: var(--qms-canvas-soft) !important;
   }
   &:focus { outline: none; }
 }

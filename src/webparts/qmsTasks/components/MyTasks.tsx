@@ -4,6 +4,7 @@ import { QmsWorkflow } from '../../../common/QmsWorkflow';
 import { IQmsApproval, IQmsDocument } from '../../../common/models';
 import { IQmsTaskData, loadTaskData } from '../../../common/qmsTasks';
 import { fileOpenUrl } from '../../../common/links';
+import { DocumentLightbox, useDocumentPreview } from '../../../common/ui/DocumentLightbox';
 import { cx, errorMessage, formatDate, qmsStyles, QmsButton, QmsCard, QmsChip, QmsError, QmsFileBadge, QmsSkeleton, useAsync } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from '../../../common/ui/Dashboard.module.scss';
@@ -61,6 +62,7 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
   const workflow: QmsWorkflow = React.useMemo(() => new QmsWorkflow(service), [service]);
   const [force, setForce] = React.useState<number>(0);
   const [message, setMessage] = React.useState<string | undefined>(undefined);
+  const { previewDoc, openPreview, closePreview, anchorRef } = useDocumentPreview();
   const data = useAsync<IQmsTaskData>(() => loadTaskData(service,
     { mineOnly: true, horizonDays: props.horizonDays, processPageUrl: props.processPageUrl }, force > 0), [service, force]);
   const refresh = (msg?: string): void => {
@@ -83,6 +85,7 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
   const acknowledge = async (doc: IQmsDocument): Promise<void> => {
     try {
       await workflow.acknowledge(doc);
+      closePreview();
       refresh(strings.AckThanks);
     } catch (e) {
       setMessage(errorMessage(e));
@@ -90,6 +93,12 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
   };
 
   return (
+    <div ref={anchorRef}>
+    {previewDoc && (
+      <DocumentLightbox service={service} doc={previewDoc} anchor={anchorRef.current} onClose={closePreview}
+        footer={d.acksOpen.some(x => x.id === previewDoc.id)
+          ? <QmsButton variant="primary" icon="check" onClick={() => acknowledge(previewDoc)}>{strings.AckConfirm}</QmsButton> : undefined} />
+    )}
     <QmsCard icon="check" title={props.title || strings.TasksTitle} subtitle={header(total)}
       actions={<QmsButton variant="subtle" icon="refresh" title={strings.Refresh} onClick={() => refresh()} />}>
       {message && <div className={qmsStyles.inlineMessage} role="status" style={{ marginBottom: 12 }}>{message}</div>}
@@ -114,7 +123,8 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
             {d.acksOpen.map(doc => (
               <div key={doc.id} className={styles.item}>
                 <QmsFileBadge extension={doc.extension} />
-                <a className={styles.itemMain} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer">
+                <a className={styles.itemMain} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer"
+                  title={strings.PreviewHint} onClick={e => openPreview(doc, e)}>
                   <span className={styles.itemTitle}>{doc.title || doc.name}</span>
                   <span className={styles.itemMeta}>{[doc.process && doc.process.title, doc.uiVersion && `v${doc.uiVersion}`].filter(Boolean).join(' · ')}</span>
                 </a>
@@ -167,5 +177,6 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
         </section>
       )}
     </QmsCard>
+    </div>
   );
 };

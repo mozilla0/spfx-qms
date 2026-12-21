@@ -100,6 +100,9 @@ Seitenabschnitt, ohne eigene Karte – sinnvoll für Seiten mit nur einem QMS-We
 - **Wiedervorlage:** Prozesse, Dokumente und Register haben Prüf- bzw. Fälligkeitsdaten. Cockpit und «Meine Aufgaben»
   zeigen Überfälliges und bald Fälliges. Mails versendet **QMS Einrichtung → Erinnerungen jetzt senden** (im Namen
   der angemeldeten Person) oder täglich automatisch `scripts/Send-QmsReminders.ps1`.
+- **Vorschau:** Ein Klick auf ein Dokument öffnet es in einer Lightbox über der Seite – Office, PDF und Markdown im
+  Viewer von SharePoint, Bilder und SVG direkt, CSV als Tabelle, Text als Text. Pflichtdokumente lassen sich dort direkt
+  als gelesen bestätigen. Strg/Cmd+Klick oder das Symbol «Öffnen» öffnet weiterhin einen neuen Tab.
 - **Markdown:** .md-Dateien (und .txt) öffnen im Viewer von SharePoint Online, dort lassen sie sich auch bearbeiten.
   Freigabe, Versionen und Lesebestätigung funktionieren wie bei Office-Dateien.
 - **Lesebestätigung:** Dokumente mit «Lesebestätigung erforderlich» erscheinen bei allen Mitgliedern unter

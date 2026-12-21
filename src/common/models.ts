@@ -76,6 +76,8 @@ export interface IQmsDocument {
   name: string;
   title?: string;
   serverRelativeUrl: string;
+  /** Eindeutige ID der Datei (für die SharePoint-Vorschau). */
+  uniqueId?: string;
   extension: string;
   docType?: string;
   process?: IQmsLookup;

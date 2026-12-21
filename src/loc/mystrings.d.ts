@@ -129,6 +129,12 @@ declare interface IQmsStrings {
   NoPidTitle: string;
   Off: string;
   On: string;
+  PreviewClose: string;
+  PreviewDownload: string;
+  PreviewFailed: string;
+  PreviewHint: string;
+  PreviewOpen: string;
+  PreviewTruncated: string;
   ProcessNotFoundText: string;
   ProcessNotFoundTitle: string;
   PropFrameless: string;

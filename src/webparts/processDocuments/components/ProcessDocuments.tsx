@@ -2,6 +2,7 @@ import * as React from 'react';
 import { QmsService } from '../../../common/QmsService';
 import { IQmsAck, IQmsCurrentUser, IQmsDocument, QmsModerationStatus } from '../../../common/models';
 import { ApprovalPanel } from '../../../common/ui/ApprovalPanel';
+import { DocumentLightbox, useDocumentPreview } from '../../../common/ui/DocumentLightbox';
 import { majorVersion, QmsWorkflow } from '../../../common/QmsWorkflow';
 import { isReleased } from '../../../common/qmsTasks';
 import {
@@ -34,7 +35,8 @@ const DocumentRow: React.FC<{
   showApproval: boolean;
   tasksPageUrl?: string;
   onChanged: () => void;
-}> = ({ doc, service, workflow, me, acks, showApproval, tasksPageUrl, onChanged }) => {
+  onPreview: (doc: IQmsDocument, e: React.MouseEvent) => void;
+}> = ({ doc, service, workflow, me, acks, showApproval, tasksPageUrl, onChanged, onPreview }) => {
   const [open, setOpen] = React.useState<boolean>(false);
   const [busy, setBusy] = React.useState<boolean>(false);
   const approval = moderationInfo(doc.moderationStatus);
@@ -61,7 +63,8 @@ const DocumentRow: React.FC<{
   return (
     <div className={styles.docItem}>
       <div className={styles.docLine}>
-        <a className={styles.docLink} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer">
+        <a className={styles.docLink} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer"
+          title={strings.PreviewHint} onClick={e => onPreview(doc, e)}>
           <QmsFileBadge extension={doc.extension} />
           <span className={styles.rowMain}>
             <span className={styles.rowTitle}>{(doc.title || doc.name.replace(/\.[^.]+$/, '')).replace(/[-_]+/g, ' ')}</span>
@@ -97,6 +100,9 @@ export const ProcessDocuments: React.FC<IProcessDocumentsProps> = props => {
     return { me, acks };
   }, [service, ackTick]);
   const workflow: QmsWorkflow = React.useMemo(() => new QmsWorkflow(service), [service]);
+  const { previewDoc, openPreview, closePreview, anchorRef } = useDocumentPreview();
+  const [ackBusy, setAckBusy] = React.useState<boolean>(false);
+  const refresh = (): void => { service.invalidate('docs'); docs.reload(); setAckTick(t => t + 1); };
 
   const all: IQmsDocument[] = (docs.data || []).filter(d => !(props.hideDiagrams && d.docType === QMS_DIAGRAM_DOCTYPE && d.extension === 'svg'));
   const hasUnapproved: boolean = all.some(d => d.moderationStatus !== undefined && d.moderationStatus !== QmsModerationStatus.Approved);
@@ -115,7 +121,31 @@ export const ProcessDocuments: React.FC<IProcessDocumentsProps> = props => {
     groups.push({ label: '', items: visible });
   }
 
+  const me: IQmsCurrentUser | undefined = context.data && context.data.me;
+  const previewNeedsAck: boolean = !!previewDoc && !!previewDoc.requiresAck && isReleased(previewDoc);
+  const previewAcked: boolean = !!previewDoc && previewNeedsAck && !!me && !!context.data &&
+    context.data.acks.some(a => a.docId === previewDoc.id && a.version === majorVersion(previewDoc.uiVersion) && !!a.user && a.user.id === me.id);
+  const acknowledgePreview = async (): Promise<void> => {
+    if (!previewDoc) {
+      return;
+    }
+    setAckBusy(true);
+    try {
+      await workflow.acknowledge(previewDoc);
+      refresh();
+    } finally {
+      setAckBusy(false);
+    }
+  };
+
   return (
+    <div ref={anchorRef}>
+    {previewDoc && (
+      <DocumentLightbox service={service} doc={previewDoc} anchor={anchorRef.current} onClose={closePreview}
+        footer={previewNeedsAck ? (previewAcked
+          ? <QmsChip tone="success"><QmsIcon name="check" size={12} />{strings.AckDone}</QmsChip>
+          : <QmsButton variant="primary" icon="check" disabled={ackBusy || !me} onClick={acknowledgePreview}>{strings.AckConfirm}</QmsButton>) : undefined} />
+    )}
     <QmsCard
       icon="document"
       title={props.title || strings.DocsTitle}
@@ -142,11 +172,12 @@ export const ProcessDocuments: React.FC<IProcessDocumentsProps> = props => {
               <DocumentRow key={doc.id} doc={doc} service={service} workflow={workflow}
                 me={context.data && context.data.me} acks={context.data ? context.data.acks : []}
                 showApproval={props.showApproval} tasksPageUrl={props.tasksPageUrl}
-                onChanged={() => { service.invalidate('docs'); docs.reload(); setAckTick(t => t + 1); }} />
+                onChanged={refresh} onPreview={openPreview} />
             ))}
           </div>
         </div>
       ))}
     </QmsCard>
+    </div>
   );
 };

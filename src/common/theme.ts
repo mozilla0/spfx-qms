@@ -151,7 +151,10 @@ function deriveLight(c: IQmsThemeColors): QmsThemeTokens {
     'on-ink': pick(c.onInk, readableOn(ink)),
     selected: ink,
     'on-selected': pick(c.onInk, readableOn(ink)),
-    'selected-line': accent
+    'selected-line': accent,
+    'canvas-primary': primary,
+    'canvas-faint': mix(primary, '#ffffff', 0.92),
+    'canvas-soft': mix(primary, '#ffffff', 0.8)
   };
 }
 
@@ -187,7 +190,11 @@ function deriveDark(file: IQmsThemeFile): QmsThemeTokens {
     'on-ink': pick(d.onInk, readableOn(ink)),
     selected: accent,
     'on-selected': readableOn(accent),
-    'selected-line': mix(accent, '#000000', 0.3)
+    'selected-line': mix(accent, '#000000', 0.3),
+    // Hervorhebungen im Diagramm (immer auf weisser Fläche): helle Variante der Hauptfarbe
+    'canvas-primary': pick(c.primary, '#1f6fb2'),
+    'canvas-faint': mix(pick(c.primary, '#1f6fb2'), '#ffffff', 0.92),
+    'canvas-soft': mix(pick(c.primary, '#1f6fb2'), '#ffffff', 0.8)
   };
 }
 
@@ -256,7 +263,8 @@ export function applyTokens(element: HTMLElement, tokens: QmsThemeTokens): void 
 /** Entfernt alle Variablen eines Farbschemas (zurück zum Site-Theme). */
 export function clearTokens(element: HTMLElement): void {
   ['primary', 'primary-strong', 'primary-soft', 'primary-faint', 'ink', 'heading', 'text', 'muted', 'surface', 'surface-alt',
-    'border', 'accent', 'on-primary', 'on-ink', 'selected', 'on-selected', 'selected-line', 'font'].forEach(key => element.style.removeProperty(`--qms-theme-${key}`));
+    'border', 'accent', 'on-primary', 'on-ink', 'selected', 'on-selected', 'selected-line', 'canvas-primary', 'canvas-faint',
+    'canvas-soft', 'font'].forEach(key => element.style.removeProperty(`--qms-theme-${key}`));
 }
 
 /** Neutrale Vorlagen als Ausgangspunkt für ein eigenes Farbschema. */

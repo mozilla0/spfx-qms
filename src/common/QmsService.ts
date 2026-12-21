@@ -136,7 +136,7 @@ export class QmsService {
 
   private async _queryDocuments(filter: string): Promise<IQmsDocument[]> {
     const list = this._sp.web.getList(this.listUrl('documents'));
-    const base: string[] = ['Id', 'Title', 'FileLeafRef', 'FileRef', 'Modified', 'QmsDocType',
+    const base: string[] = ['Id', 'UniqueId', 'Title', 'FileLeafRef', 'FileRef', 'Modified', 'QmsDocType',
       'QmsDocProcess/Id', 'QmsDocProcess/Title', 'QmsDocRole/Id', 'QmsDocRole/Title',
       'Editor/Title', 'OData__ModerationStatus', 'OData__UIVersionString'];
     const extended: string[] = base.concat(['QmsNextReview', 'QmsReviewInterval', 'QmsRequiresAck',
@@ -533,6 +533,7 @@ function toDocument(i: RawItem): IQmsDocument {
     name,
     title: i.Title || undefined,
     serverRelativeUrl: i.FileRef,
+    uniqueId: i.UniqueId ? String(i.UniqueId).replace(/[{}]/g, '') : undefined,
     extension: dot >= 0 ? name.substring(dot + 1).toLowerCase() : '',
     docType: i.QmsDocType || undefined,
     process: toLookup(i.QmsDocProcess),
