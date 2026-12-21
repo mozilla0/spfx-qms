@@ -1,0 +1,9 @@
+{
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/jest.config.json",
+  // Sprachdatei (AMD) für Tests durch einen Proxy ersetzen, der den Schlüssel zurückgibt
+  "moduleNameMapper": {
+    "^QmsStrings$": "<rootDir>/lib-commonjs/common/test/qmsStrings.mock.js"
+  },
+  // Coverage-Bericht nicht bei jedem Build schreiben
+  "collectCoverage": false
+}

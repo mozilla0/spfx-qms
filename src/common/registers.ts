@@ -1,5 +1,11 @@
 import { t } from './i18n';
 import { QmsListKey } from './qmsSchema';
+import { RawItem, toDate } from './mappers';
+import { parseApprovalStatus, parseApprovalTarget } from './core/status';
+import { toCsv } from './core/csv';
+import { formatDate } from './ui/components';
+import { formatKpiValue, kpiState } from './kpis';
+import * as strings from 'QmsStrings';
 import { QmsTone } from './ui/components';
 import { QmsIconName } from './ui/QmsIcon';
 
@@ -12,6 +18,8 @@ export interface IRegisterColumn {
   label: string;
   kind: RegisterColumnKind;
   tones?: Record<string, QmsTone>;
+  /** Anzeigetexte für gespeicherte Codes (Werte ohne Eintrag werden unverändert angezeigt). */
+  labels?: Record<string, string>;
   /** Auf schmalen Flächen ausblenden. */
   secondary?: boolean;
 }
@@ -33,6 +41,8 @@ export interface IRegisterDef {
   /** Standardsortierung (Feld, aufsteigend). */
   sort?: [string, boolean];
   readOnly?: boolean;
+  /** Gespeicherte Werte vereinheitlichen (z. B. alte Statustexte → Codes). */
+  normalizeRow?: (row: RawItem) => RawItem;
 }
 
 const STATUS_OPEN_DONE: Record<string, QmsTone> = {
@@ -207,16 +217,26 @@ export const QMS_REGISTERS: IRegisterDef[] = [
   {
     key: 'approvals', title: 'Freigabeprotokoll', icon: 'check', readOnly: true,
     description: 'Alle Freigabeanträge und Entscheide als Nachweis der Dokumentenlenkung (Kap. 7.5.3).',
-    statusField: 'QmsApprovalStatus', openStatuses: ['Ausstehend'], sort: ['Id', false],
+    statusField: 'QmsApprovalStatus', openStatuses: ['pending'], sort: ['Id', false],
+    normalizeRow: row => ({
+      ...row,
+      QmsApprovalStatus: parseApprovalStatus(row.QmsApprovalStatus) || row.QmsApprovalStatus,
+      QmsApprovalTarget: parseApprovalTarget(row.QmsApprovalTarget) || row.QmsApprovalTarget
+    }),
     columns: [
       { field: 'Title', label: 'Objekt', kind: 'title' },
-      { field: 'QmsApprovalTarget', label: 'Art', kind: 'choice' },
+      { field: 'QmsApprovalTarget', label: 'Art', kind: 'choice',
+        labels: { process: strings.TargetProcess, document: strings.TargetDocument } },
       { field: 'QmsApprovalVersion', label: 'Version', kind: 'text' },
       { field: 'QmsApprovalRequester', label: 'Beantragt von', kind: 'person', secondary: true },
       { field: 'QmsApprovalDecidedBy', label: 'Entschieden von', kind: 'person' },
       { field: 'QmsApprovalDecidedOn', label: 'Am', kind: 'date' },
       { field: 'QmsApprovalStatus', label: 'Status', kind: 'choice',
-        tones: { 'Ausstehend': 'warning', 'Genehmigt': 'success', 'Abgelehnt': 'danger', 'Zurückgezogen': 'neutral' } }
+        tones: { pending: 'warning', approved: 'success', rejected: 'danger', withdrawn: 'neutral' },
+        labels: {
+          pending: strings.ApprovalStatusPending, approved: strings.ApprovalStatusApproved,
+          rejected: strings.ApprovalStatusRejected, withdrawn: strings.ApprovalStatusWithdrawn
+        } }
     ]
   }
 ];
@@ -277,4 +297,43 @@ export function compareControlIds(a: string, b: string): number {
     }
   }
   return 0;
+}
+
+// --- Werte für Anzeige und Export -------------------------------------------------
+
+export function scoreOf(row: RawItem, residual: boolean): number | undefined {
+  return residual
+    ? riskScore(row.QmsResidualLikelihood, row.QmsResidualImpact)
+    : riskScore(row.QmsLikelihood, row.QmsImpact);
+}
+
+export function plainValue(column: IRegisterColumn, row: RawItem): string {
+  const v: unknown = row[column.field];
+  switch (column.kind) {
+    case 'risk': return String(scoreOf(row, false) ?? '');
+    case 'residual': return String(scoreOf(row, true) ?? '');
+    case 'kpi': return `${formatKpiValue(row.QmsKpiActual, row.QmsKpiUnit)} / ${formatKpiValue(row.QmsKpiTarget, row.QmsKpiUnit)}`;
+    case 'kpistatus': return t(kpiState(row));
+    case 'date': return formatDate(toDate(v as string));
+    case 'person': return v && (v as RawItem).Title ? (v as RawItem).Title : '';
+    case 'persons':
+    case 'lookups': return ((v as RawItem[]) || []).map(x => x.Title).join(', ');
+    case 'lookup': return v && (v as RawItem).Title ? (v as RawItem).Title : '';
+    case 'choice': return v === null || v === undefined ? '' : choiceLabel(column, String(v));
+    default: return v === null || v === undefined ? '' : String(v);
+  }
+}
+
+export function choiceLabel(column: IRegisterColumn | undefined, value: string): string {
+  return column && column.labels && column.labels[value] ? column.labels[value] : t(value);
+}
+
+/** Zeilen eines Registers für Anzeige und Export vereinheitlichen. */
+export function normalizeRows(def: IRegisterDef, rows: RawItem[]): RawItem[] {
+  return def.normalizeRow ? rows.map(def.normalizeRow) : rows;
+}
+
+/** Register als CSV (gleiche Spalten wie die Ansicht). */
+export function registerCsv(def: IRegisterDef, rows: RawItem[]): string {
+  return toCsv(def.columns.map(c => t(c.label)), rows.map(r => def.columns.map(c => plainValue(c, r))));
 }

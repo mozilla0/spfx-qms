@@ -1,7 +1,8 @@
 import { QmsService, RawItem, toDate, toPerson } from './QmsService';
 import { IQmsAck, IQmsApproval, IQmsCurrentUser, IQmsDocument, IQmsDueItem, IQmsLandscape, IQmsPerson, IQmsRole, QmsModerationStatus } from './models';
 import { getRegister, IRegisterDef, registerQuery } from './registers';
-import { majorVersion } from './QmsWorkflow';
+import { majorVersion } from './core/workflowRules';
+import * as strings from 'QmsStrings';
 import { processUrl } from './links';
 import { kpiNextDue } from './kpis';
 import { t } from './i18n';
@@ -78,16 +79,16 @@ export async function loadTaskData(svc: QmsService, options: IQmsTaskOptions, fo
   };
 
   // Prozesse: Prozesseigner bzw. Inhaber der Rolle
-  (landscape as IQmsLandscape).processes.filter(p => p.status !== 'Archiviert').forEach(p => {
+  (landscape as IQmsLandscape).processes.filter(p => p.status !== 'archived').forEach(p => {
     const owners: IQmsPerson[] = p.owner ? [p.owner] : roleOwners(p.role && p.role.id);
-    pushDue({ kind: 'review', list: t('Prozess'), title: p.title, url: processUrl(options.processPageUrl, p.id), due: p.nextReview,
+    pushDue({ kind: 'review', list: strings.TargetProcess, title: p.title, url: processUrl(options.processPageUrl, p.id), due: p.nextReview,
       owner: owners[0], meta: p.group ? p.group.title : undefined }, owners);
   });
 
   // Dokumente: Dokumentverantwortliche bzw. Rolleninhaber
   documents.forEach(d => {
     const owners: IQmsPerson[] = d.owner ? [d.owner] : roleOwners(d.role && d.role.id);
-    pushDue({ kind: 'review', list: t('Dokument'), title: d.title || d.name, url: d.serverRelativeUrl, due: d.nextReview,
+    pushDue({ kind: 'review', list: strings.TargetDocument, title: d.title || d.name, url: d.serverRelativeUrl, due: d.nextReview,
       owner: owners[0], meta: d.process ? d.process.title : undefined }, owners);
   });
 
@@ -123,7 +124,7 @@ export async function loadTaskData(svc: QmsService, options: IQmsTaskOptions, fo
   due.sort((a, b) => (a.due ? a.due.getTime() : 0) - (b.due ? b.due.getTime() : 0));
 
   // Freigaben
-  const pending: IQmsApproval[] = approvals.filter(a => a.status === 'Ausstehend');
+  const pending: IQmsApproval[] = approvals.filter(a => a.status === 'pending');
   const toDecide: IQmsApproval[] = pending.filter(a => a.approvers.some(p => p.id === me.id) && (!a.requester || a.requester.id !== me.id));
   const myRequests: IQmsApproval[] = pending.filter(a => a.requester && a.requester.id === me.id);
 

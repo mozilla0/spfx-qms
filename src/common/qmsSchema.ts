@@ -2,7 +2,9 @@
  * Zentrales Schema des QMS: Listen, Spalten (mit fixen IDs) und Konventionen.
  * Die Provisionierung (QmsProvisioner) und der Datenzugriff (QmsService) lesen beide nur von hier.
  * Interne Spaltennamen sind mit «Qms» präfixiert, damit sie nie mit bestehenden Spalten kollidieren.
+ * Bewusst ohne SPFx-Abhängigkeiten: das Backend (Azure Function) nutzt dieselben Definitionen.
  */
+import { APPROVAL_STAGE_CODES, APPROVAL_STATUS_CODES, APPROVAL_TARGET_CODES, PROCESS_STATUS_CODES } from './core/status';
 
 export type QmsListKey =
   | 'roles' | 'groups' | 'processes' | 'documents'
@@ -36,6 +38,11 @@ export interface IQmsFieldDef {
   description?: string;
   /** In die Standardansicht aufnehmen. */
   inView?: boolean;
+  /**
+   * Spaltenindex anlegen. Nötig für Spalten, nach denen gefiltert wird – sonst scheitern Abfragen
+   * ab 5000 Einträgen am Listenschwellenwert.
+   */
+  indexed?: boolean;
 }
 
 export interface IQmsListDef {
@@ -53,7 +60,8 @@ export interface IQmsListDef {
   area?: 'qms' | 'workflow' | 'isms';
 }
 
-export const QMS_STATUS_CHOICES: string[] = ['Entwurf', 'In Prüfung', 'Freigegeben', 'Archiviert'];
+/** Gespeichert werden Codes (Anzeige über die Sprachdateien), siehe core/status.ts. */
+export const QMS_STATUS_CHOICES: string[] = PROCESS_STATUS_CODES.slice();
 export const QMS_DOCTYPE_CHOICES: string[] = ['Diagramm', 'Anleitung', 'Dokumentation', 'Formular', 'Checkliste', 'Vorlage', 'Nachweis'];
 export const QMS_DIAGRAM_DOCTYPE: string = 'Diagramm';
 
@@ -76,8 +84,9 @@ export const QMS_CATEGORY_NOTE_FIELD: { id: string; name: string } = {
   name: 'QmsCategoryTaxHTField'
 };
 
-export const APPROVAL_STATUS: string[] = ['Ausstehend', 'Genehmigt', 'Abgelehnt', 'Zurückgezogen'];
-export const APPROVAL_STAGES: string[] = ['Freigabe', 'Prüfung'];
+export const APPROVAL_STATUS: string[] = APPROVAL_STATUS_CODES.slice();
+export const APPROVAL_TARGETS: string[] = APPROVAL_TARGET_CODES.slice();
+export const APPROVAL_STAGES: string[] = APPROVAL_STAGE_CODES.slice();
 export const KPI_FREQUENCIES: string[] = ['Monatlich', 'Quartalsweise', 'Halbjährlich', 'Jährlich'];
 export const KPI_DIRECTIONS: string[] = ['Höher ist besser', 'Tiefer ist besser'];
 export const LOW_MID_HIGH: string[] = ['Niedrig', 'Mittel', 'Hoch'];
@@ -157,10 +166,10 @@ export const QMS_LISTS: IQmsListDef[] = [
       { id: '3ca770e8-af6f-472d-8346-5beb67327b87', name: 'QmsRole', displayName: 'Rolle', kind: 'Lookup', lookupList: 'roles', inView: true },
       { id: '04187986-8e9f-4b9f-ba8e-5262896da8c5', name: 'QmsProcessOwner', displayName: 'Prozesseigner', kind: 'User', inView: true },
       { id: '3aaaeed4-90df-4aab-ad51-177d9bd65bd9', name: 'QmsProcessOrder', displayName: 'Reihenfolge', kind: 'Number', inView: true },
-      { id: 'd8fc0d27-2451-4cf3-9838-cab66553a1f5', name: 'QmsStatus', displayName: 'Status', kind: 'Choice', choices: QMS_STATUS_CHOICES, defaultValue: 'Entwurf', inView: true },
+      { id: 'd8fc0d27-2451-4cf3-9838-cab66553a1f5', name: 'QmsStatus', displayName: 'Status', kind: 'Choice', choices: QMS_STATUS_CHOICES, defaultValue: 'draft', inView: true, indexed: true },
       { id: '5b113ecf-b76f-41f4-9ce8-ff4499fc4428', name: 'QmsVersion', displayName: 'Version', kind: 'Text' },
       { id: '25837340-136c-4c7e-99a5-e9a16b8674de', name: 'QmsValidFrom', displayName: 'Gültig ab', kind: 'DateTime' },
-      { id: '8d3a0e2b-af76-4c5d-b601-9aaf443f0e9c', name: 'QmsNextReview', displayName: 'Nächste Überprüfung', kind: 'DateTime', inView: true },
+      { id: '8d3a0e2b-af76-4c5d-b601-9aaf443f0e9c', name: 'QmsNextReview', displayName: 'Nächste Überprüfung', kind: 'DateTime', inView: true, indexed: true },
       { id: '7d4868ef-805f-478f-88e1-89309d22e73b', name: 'QmsInput', displayName: 'Input', kind: 'Note' },
       { id: 'add122dd-d5fb-47e5-b24c-8239aa34d5fa', name: 'QmsOutput', displayName: 'Output', kind: 'Note' },
       { id: 'ce7b4860-776a-4c16-931c-6409cab1588c', name: 'QmsKpi', displayName: 'Kennzahlen', kind: 'Note' },
@@ -184,11 +193,11 @@ export const QMS_LISTS: IQmsListDef[] = [
     template: 101,
     enableApproval: true,
     fields: [
-      { id: '22edb6b4-996f-40ff-b521-f282c38d8b7e', name: 'QmsDocProcess', displayName: 'Prozess', kind: 'Lookup', lookupList: 'processes', required: true, inView: true },
+      { id: '22edb6b4-996f-40ff-b521-f282c38d8b7e', name: 'QmsDocProcess', displayName: 'Prozess', kind: 'Lookup', lookupList: 'processes', required: true, inView: true, indexed: true },
       { id: '0bb858b2-6788-455b-b663-ff895ee28575', name: 'QmsDocType', displayName: 'Dokumenttyp', kind: 'Choice', choices: QMS_DOCTYPE_CHOICES, defaultValue: 'Dokumentation', required: true, inView: true },
       { id: 'cb82743e-e546-47db-8f50-14314fbf2582', name: 'QmsDocRole', displayName: 'Rolle', kind: 'Lookup', lookupList: 'roles', required: true, inView: true },
       F('QmsDocOwner', 'Dokumentverantwortliche/r', 'User', { inView: true }),
-      F('QmsNextReview', 'Nächste Überprüfung', 'DateTime', { inView: true }),
+      F('QmsNextReview', 'Nächste Überprüfung', 'DateTime', { inView: true, indexed: true }),
       F('QmsReviewInterval', 'Prüfintervall (Monate)', 'Number', { defaultValue: '12' }),
       F('QmsRequiresAck', 'Lesebestätigung erforderlich', 'Boolean', { inView: true }),
       F('QmsDocNumber', 'Dokumentnummer', 'Text', { inView: true, description: 'Wird beim Einreichen zur Freigabe automatisch vergeben.' }),
@@ -216,12 +225,12 @@ export const QMS_LISTS: IQmsListDef[] = [
     key: 'approvals', url: 'QmsFreigaben', title: 'QMS Freigaben', template: 100, area: 'workflow',
     description: 'Protokoll aller Freigabeanträge und Entscheide (Vier-Augen-Prinzip, Nachweis Dokumentenlenkung).',
     fields: [
-      F('QmsApprovalTarget', 'Objekt', 'Choice', { choices: ['Prozess', 'Dokument'], inView: true }),
-      F('QmsApprovalItemId', 'Element-ID', 'Number', { inView: true }),
+      F('QmsApprovalTarget', 'Objekt', 'Choice', { choices: APPROVAL_TARGETS, inView: true }),
+      F('QmsApprovalItemId', 'Element-ID', 'Number', { inView: true, indexed: true }),
       F('QmsApprovalItemUrl', 'Link', 'Text'),
       F('QmsApprovalVersion', 'Version', 'Text', { inView: true }),
-      F('QmsApprovalStatus', 'Status', 'Choice', { choices: APPROVAL_STATUS, defaultValue: 'Ausstehend', inView: true }),
-      F('QmsApprovalStage', 'Stufe', 'Choice', { choices: APPROVAL_STAGES, defaultValue: 'Freigabe', inView: true }),
+      F('QmsApprovalStatus', 'Status', 'Choice', { choices: APPROVAL_STATUS, defaultValue: 'pending', inView: true, indexed: true }),
+      F('QmsApprovalStage', 'Stufe', 'Choice', { choices: APPROVAL_STAGES, defaultValue: 'approval', inView: true }),
       F('QmsApprovalRequester', 'Beantragt von', 'User', { inView: true }),
       F('QmsApprovalApprovers', 'Genehmigende', 'UserMulti', { inView: true }),
       F('QmsApprovalRequestComment', 'Antrag', 'Note'),
@@ -234,9 +243,9 @@ export const QMS_LISTS: IQmsListDef[] = [
     key: 'acks', url: 'QmsLesebestaetigungen', title: 'QMS Lesebestätigungen', template: 100, area: 'workflow',
     description: 'Bestätigungen, dass Mitarbeitende ein Dokument in einer bestimmten Version gelesen haben.',
     fields: [
-      F('QmsAckDocId', 'Dokument-ID', 'Number', { inView: true }),
+      F('QmsAckDocId', 'Dokument-ID', 'Number', { inView: true, indexed: true }),
       F('QmsAckVersion', 'Version', 'Text', { inView: true }),
-      F('QmsAckUser', 'Person', 'User', { inView: true }),
+      F('QmsAckUser', 'Person', 'User', { inView: true, indexed: true }),
       F('QmsAckDate', 'Bestätigt am', 'DateTime', { inView: true })
     ]
   },
