@@ -58,6 +58,8 @@ param(
     [string] $ResourceGroup = 'rg-qms-backend',
     [string] $Location = 'switzerlandnorth',
     [string] $StorageAccount,
+    # Application Insights (CAF: appi-…); leer = Azure benennt es wie die Function App
+    [string] $AppInsightsName,
     [string] $ApiAppName = 'QMS Backend',
     [ValidateSet('de', 'en', 'fr', 'it')] [string] $Language = 'de',
     [string] $ReminderSchedule = '0 0 5 * * 1-5',
@@ -179,9 +181,20 @@ try {
             Write-Log "Storage Account $StorageAccount angelegt" 'OK'
         }
         $func = Invoke-Az @('functionapp', 'show', '-n', $FunctionAppName, '-g', $ResourceGroup) -AllowFail
+        $appiArgs = @()
+        if (-not $func -and $AppInsightsName) {
+            $appi = Invoke-Az @('monitor', 'app-insights', 'component', 'show', '--app', $AppInsightsName, '-g', $ResourceGroup) -AllowFail
+            if (-not $appi -and $PSCmdlet.ShouldProcess($AppInsightsName, 'Application Insights anlegen')) {
+                $appi = Invoke-Az @('monitor', 'app-insights', 'component', 'create', '--app', $AppInsightsName, '-g', $ResourceGroup,
+                    '-l', $Location, '--kind', 'web', '--application-type', 'web') -AllowFail
+                if ($appi) { Write-Log "Application Insights $AppInsightsName angelegt" 'OK' }
+                else { Write-Log "Application Insights $AppInsightsName konnte nicht angelegt werden – Azure vergibt den Namen selbst." 'WARN' }
+            }
+            if ($appi) { $appiArgs = @('--app-insights', $AppInsightsName) }
+        }
         if (-not $func -and $PSCmdlet.ShouldProcess($FunctionAppName, 'Function App (Flex Consumption, Node 24) anlegen')) {
-            $func = Invoke-Az @('functionapp', 'create', '-n', $FunctionAppName, '-g', $ResourceGroup, '--storage-account', $StorageAccount,
-                '--flexconsumption-location', $Location, '--runtime', 'node', '--runtime-version', '24') -AllowFail
+            $func = Invoke-Az (@('functionapp', 'create', '-n', $FunctionAppName, '-g', $ResourceGroup, '--storage-account', $StorageAccount,
+                '--flexconsumption-location', $Location, '--runtime', 'node', '--runtime-version', '24') + $appiArgs) -AllowFail
             if (-not $func) {
                 throw "Function App konnte nicht angelegt werden. Ist Flex Consumption in «$Location» verfügbar? Sonst -Location westeurope versuchen."
             }
