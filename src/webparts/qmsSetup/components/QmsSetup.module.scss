@@ -269,3 +269,38 @@
 .presetActive { border-color: var(--qms-primary); background: var(--qms-primary-faint); color: var(--qms-primary-strong); font-weight: 650; }
 .previews { display: grid; gap: 14px; align-content: start; }
 .previewDark { background: var(--qms-ink); border-color: var(--qms-border); }
+
+// 6 · Backend: Statuskarte, Felder und Aktionen mit Abstand
+.backendCard {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--qms-border);
+  background: var(--qms-surface);
+  strong { display: block; margin-bottom: 2px; color: var(--qms-heading); font-size: 14px; }
+  p { margin: 0; color: var(--qms-muted); font-size: 13px; line-height: 1.5; }
+}
+.backendCardActive { border-color: var(--qms-success); background: var(--qms-success-bg); }
+.backendCardSimple { border-color: var(--qms-warning); background: var(--qms-warning-bg); }
+.backendIcon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--qms-surface);
+}
+.backendCardActive .backendIcon { color: var(--qms-success); }
+.backendCardSimple .backendIcon { color: var(--qms-warning); }
+.backendFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 700; color: var(--qms-muted); }
+  small { font-size: 12px; font-weight: 400; color: var(--qms-muted); }
+}
+.backendActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }

@@ -12,7 +12,7 @@ interface IHealth {
 }
 
 /**
- * Abschnitt «5 · Backend»: Azure Function für serverseitige Freigaben, Lesebestätigungen und Mails.
+ * Abschnitt «6 · Backend»: Azure Function für serverseitige Freigaben, Lesebestätigungen und Mails.
  * Gespeichert in SiteAssets/qms-config.json – gilt für alle Webparts, die auf diese QMS-Site zeigen.
  */
 export const BackendEditor: React.FC<{ service: QmsService }> = ({ service }) => {
@@ -30,6 +30,8 @@ export const BackendEditor: React.FC<{ service: QmsService }> = ({ service }) =>
   }, [config.data]);
 
   const active: boolean = !!(config.data && config.data.backend);
+  const saved = config.data && config.data.backend;
+  const dirty: boolean = !saved || saved.url !== url.trim() || saved.resource !== resource.trim();
   const valid: boolean = /^https:\/\/[^\s]+$/i.test(url.trim()) && resource.trim().length > 0;
 
   const act = async (action: () => Promise<string>): Promise<void> => {
@@ -46,47 +48,57 @@ export const BackendEditor: React.FC<{ service: QmsService }> = ({ service }) =>
   };
 
   return (
-    <>
-      <div className={qms.sectionLabel}>{strings.BackendStep}</div>
-      <div className={styles.areaBlock}>
-        <div className={styles.areaTitle}>
-          {strings.BackendMode}
-          {active
-            ? <QmsChip tone="success" dot>{strings.BackendActive}</QmsChip>
-            : <QmsChip tone="warning" dot>{strings.BackendSimpleMode}</QmsChip>}
+    <div className={styles.themeSection}>
+      <div className={qms.sectionLabel}>
+        {strings.BackendStep}
+        {active && dirty && <QmsChip tone="warning" dot>{strings.ThemeUnsaved}</QmsChip>}
+      </div>
+
+      <div className={cx(styles.backendCard, active ? styles.backendCardActive : styles.backendCardSimple)}>
+        <span className={styles.backendIcon}><QmsIcon name={active ? 'shield' : 'warning'} size={18} /></span>
+        <div>
+          <strong>{active ? strings.BackendActive : strings.BackendSimpleMode}</strong>
+          <p>{active ? strings.BackendActiveText : strings.BackendSimpleModeText}</p>
         </div>
-        <p className={styles.note}>{active ? strings.BackendActiveText : strings.BackendSimpleModeText}</p>
-        <div className={styles.fields}>
-          <label>{strings.BackendUrl}
-            <input className={styles.field} value={url} placeholder="https://qms-backend.azurewebsites.net/api" onChange={e => setUrl(e.target.value)} />
-          </label>
-          <label>{strings.BackendResource}
-            <input className={styles.field} value={resource} placeholder="api://00000000-0000-0000-0000-000000000000" onChange={e => setResource(e.target.value)} />
-          </label>
-        </div>
-        <div className={styles.actions}>
-          <QmsButton variant="primary" icon="check" disabled={busy || !valid}
-            onClick={() => act(async () => {
-              await service.saveConfig({ backend: { url: url.trim(), resource: resource.trim() } });
-              const health: IHealth = await service.callBackend<IHealth>('health', {});
-              return strings.BackendTestOk.replace('{0}', health.version).replace('{1}', health.user)
-                + (health.mailSender ? '' : ` ${strings.BackendNoSender}`);
-            })}>
-            {strings.BackendSaveTest}
+      </div>
+
+      <div className={styles.backendFields}>
+        <label>
+          {strings.BackendUrl}
+          <input className={styles.field} value={url} spellCheck={false}
+            placeholder="https://func-qms-prod-001.azurewebsites.net/api" onChange={e => setUrl(e.target.value)} />
+        </label>
+        <label>
+          {strings.BackendResource}
+          <input className={styles.field} value={resource} spellCheck={false}
+            placeholder="api://00000000-0000-0000-0000-000000000000" onChange={e => setResource(e.target.value)} />
+        </label>
+      </div>
+
+      <div className={styles.backendActions}>
+        <QmsButton variant="primary" icon="check" disabled={busy || !valid}
+          onClick={() => act(async () => {
+            await service.saveConfig({ backend: { url: url.trim(), resource: resource.trim() } });
+            const health: IHealth = await service.callBackend<IHealth>('health', {});
+            return strings.BackendTestOk.replace('{0}', health.version).replace('{1}', health.user)
+              + (health.mailSender ? '' : ` ${strings.BackendNoSender}`);
+          })}>
+          {busy ? strings.SetupRunning : strings.BackendSaveTest}
+        </QmsButton>
+        {active && (
+          <QmsButton variant="subtle" icon="close" disabled={busy}
+            onClick={() => act(async () => { await service.saveConfig({}); setUrl(''); setResource(''); return strings.BackendRemoved; })}>
+            {strings.BackendRemove}
           </QmsButton>
-          {active && (
-            <QmsButton icon="close" disabled={busy}
-              onClick={() => act(async () => { await service.saveConfig({}); setUrl(''); setResource(''); return strings.BackendRemoved; })}>
-              {strings.BackendRemove}
-            </QmsButton>
-          )}
-        </div>
-        {message && (
-          <div className={cx(qms.inlineMessage, !message.ok && qms.inlineMessageError)} role="status">
-            <QmsIcon name={message.ok ? 'check' : 'warning'} size={14} /> {message.text}
-          </div>
         )}
       </div>
-    </>
+
+      {message && (
+        <div className={cx(styles.themeMessage, !message.ok && styles.themeMessageError)} role="status">
+          <QmsIcon name={message.ok ? 'check' : 'warning'} size={16} />
+          <span>{message.text}</span>
+        </div>
+      )}
+    </div>
   );
 };
