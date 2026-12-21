@@ -36,7 +36,7 @@ Lesebestätigungen und die ISMS-Register. Alle Webparts lesen direkt über die L
 | **QMS Prozessdokumente** | Dokumente des Prozesses (Office, PDF, Markdown u. a.), gruppiert nach Dokumenttyp, mit Freigabestatus, Ausgecheckt-Hinweis, überfälliger Prüfung, Lesebestätigung und Freigabe-Workflow je Dokument. |
 | **QMS Cockpit** | Kennzahlen (überfällig, offene Freigaben und Massnahmen, Umsetzung SoA, hohe Risiken, Vorfälle, Lesebestätigungsquote, nächstes Audit), fällige Termine und offene Freigaben. |
 | **QMS Meine Aufgaben** | Persönlich: Freigaben entscheiden, Pflichtdokumente bestätigen, fällige Termine, eigene Anträge zurückziehen. |
-| **QMS Register** | ISMS-Register mit Reitern oder fest auf ein Register: Suche, Statusfilter, Sortierung, CSV-Export, Risikomatrix 5×5 (Brutto/Netto), SoA-Umsetzungsgrad je Thema, Lesebestätigungs-Report. `?register=risks&filter=overdue` wählt vor. |
+| **QMS Register** | ISMS-Register mit Reitern oder fest auf ein Register: Erfassen und Bearbeiten im QMS-Formular (Dialog, Personensuche, Skala 1–5 mit Live-Risikowert), Suche, Statusfilter, Sortierung, CSV-Export, Risikomatrix 5×5 (Brutto/Netto), SoA-Umsetzungsgrad je Thema, Lesebestätigungs-Report. `?register=risks&filter=overdue` wählt vor. |
 | **QMS Einrichtung** | Prüft und erstellt Listen, Spalten, Term Set, SoA-Grunddaten, Seiten und Navigation (idempotent), Farbschema, Demodaten, Erinnerungen. |
 
 Alle Webparts nutzen dasselbe Design-System (`src/common/ui`): Farben aus dem Site-Theme, gleiche Karten, Chips,

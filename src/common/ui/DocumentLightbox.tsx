@@ -47,7 +47,7 @@ function parseCsv(text: string): string[][] {
 }
 
 /** Übernimmt die Farbschema-Variablen und den Dunkelmodus des Webparts für das Overlay. */
-function useThemeFrom(anchorRef: React.RefObject<HTMLElement>): { style: React.CSSProperties; dark: boolean } {
+export function useThemeFrom(anchorRef: React.RefObject<HTMLElement>): { style: React.CSSProperties; dark: boolean } {
   return React.useMemo(() => {
     const anchor: HTMLElement | null = anchorRef.current;
     const style: Record<string, string> = {};

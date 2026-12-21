@@ -91,3 +91,12 @@ $ease: cubic-bezier(.2, .8, .2, 1);
 @media (prefers-reduced-motion: reduce) {
   .backdrop, .dialog { animation: none; }
 }
+
+// Kompakter Dialog (Formulare)
+.dialogCompact {
+  width: min(920px, 94vw);
+  height: auto;
+  max-height: 92vh;
+}
+.bodyForm { background: var(--qms-surface); padding: 20px 22px; }
+.footerSplit { justify-content: space-between; }

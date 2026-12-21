@@ -11,6 +11,7 @@ import {
 } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './RegisterView.module.scss';
+import { RecordForm } from '../../../common/ui/RecordForm';
 import * as strings from 'QmsStrings';
 
 export const ACK_REGISTER: string = 'acks';
@@ -109,6 +110,18 @@ function exportCsv(def: IRegisterDef, rows: RawItem[]): void {
 
 // --- Zellen ------------------------------------------------------------------------
 
+/** Öffnet einen Eintrag im QMS-Formular (Strg/Cmd+Klick: SharePoint-Formular in neuem Tab). */
+const OpenRecordContext = React.createContext<((id: number, e: React.MouseEvent) => void) | undefined>(undefined);
+
+const RecordLink: React.FC<{ def: IRegisterDef; id: number; service: QmsService; className?: string; children?: React.ReactNode }> =
+  ({ def, id, service, className, children }) => {
+    const open = React.useContext(OpenRecordContext);
+    return (
+      <a className={className} href={service.displayFormUrl(def.key, id)} data-interception="off"
+        onClick={e => { if (open && !def.readOnly) { open(id, e); } }}>{children}</a>
+    );
+  };
+
 const PeopleCell: React.FC<{ people: IQmsPerson[] }> = ({ people }) => (
   <span className={styles.avatars} title={people.map(p => p.title).join(', ')}>
     {people.slice(0, 4).map(p => <span key={p.id} className={styles.miniAvatar}>{initials(p.title)}</span>)}
@@ -121,7 +134,7 @@ const Cell: React.FC<{ def: IRegisterDef; column: IRegisterColumn; row: RawItem;
   const value: RawItem | string | number | undefined = row[column.field];
   switch (column.kind) {
     case 'title':
-      return <a className={styles.titleCell} href={service.displayFormUrl(def.key, row.Id)}>{row.Title || `#${row.Id}`}</a>;
+      return <RecordLink def={def} id={row.Id} service={service} className={styles.titleCell}>{row.Title || `#${row.Id}`}</RecordLink>;
     case 'note':
       return value ? <span className={styles.note} title={String(value)}>{String(value)}</span> : null;
     case 'date': {
@@ -281,6 +294,15 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
   const [sort, setSort] = React.useState<SortState | undefined>(def.sort ? { field: def.sort[0], asc: def.sort[1] } : undefined);
   const [residual, setResidual] = React.useState<boolean>(false);
   const [cell, setCell] = React.useState<[number, number] | undefined>(undefined);
+  const [form, setForm] = React.useState<{ itemId?: number } | undefined>(undefined);
+  const anchorRef = React.useRef<HTMLDivElement>(null);
+  const openRecord = React.useCallback((id: number, e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) {
+      return;
+    }
+    e.preventDefault();
+    setForm({ itemId: id });
+  }, []);
 
   const rows: RawItem[] = data.data || [];
   const statuses: string[] = def.statusField
@@ -314,7 +336,12 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
   const shownScore = (r: RawItem): number | undefined => (residual ? scoreOf(r, true) ?? scoreOf(r, false) : scoreOf(r, false));
 
   return (
-    <div>
+    <OpenRecordContext.Provider value={openRecord}>
+    <div ref={anchorRef}>
+      {form && (
+        <RecordForm service={service} listKey={def.key} itemId={form.itemId} anchor={anchorRef}
+          onClose={() => setForm(undefined)} onSaved={() => { setForm(undefined); setForce(f => f + 1); }} />
+      )}
       <p className={styles.lead}>{def.description}</p>
 
       {data.loading && !data.data && <QmsSkeleton blocks={2} lines={3} />}
@@ -331,7 +358,7 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
                 return (
                   <div key={r.Id} className={styles.toolbar} style={{ margin: '10px 0 0' }}>
                     {level && <QmsChip tone={level.tone} dot>{shownScore(r)}</QmsChip>}
-                    <a className={styles.titleCell} href={service.displayFormUrl(def.key, r.Id)}>{r.Title}</a>
+                    <RecordLink def={def} id={r.Id} service={service} className={styles.titleCell}>{r.Title}</RecordLink>
                   </div>
                 );
               })}
@@ -366,7 +393,7 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
               ))}
             </div>
             <span className={styles.spacer} />
-            {!def.readOnly && <QmsButton variant="primary" icon="plus" href={service.newFormUrl(def.key)}>{strings.RegisterNew}</QmsButton>}
+            {!def.readOnly && <QmsButton variant="primary" icon="plus" onClick={() => setForm({})}>{strings.RegisterNew}</QmsButton>}
             <QmsButton variant="subtle" icon="download" title={strings.RegisterExport} onClick={() => exportCsv(def, visible)} />
             <QmsButton variant="subtle" icon="external" title={strings.RegisterOpenList} href={service.listUrl(def.key)} target="_blank" />
             <QmsButton variant="subtle" icon="refresh" title={strings.Refresh} onClick={() => setForce(f => f + 1)} />
@@ -374,7 +401,7 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
 
           {visible.length === 0
             ? <QmsEmpty icon={def.icon} title={rows.length === 0 ? strings.RegisterEmpty : strings.RegisterNoMatch}
-              action={rows.length === 0 && !def.readOnly ? <QmsButton icon="plus" href={service.newFormUrl(def.key)}>{strings.RegisterNew}</QmsButton> : undefined} />
+              action={rows.length === 0 && !def.readOnly ? <QmsButton icon="plus" onClick={() => setForm({})}>{strings.RegisterNew}</QmsButton> : undefined} />
             : (
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
@@ -408,6 +435,7 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
         </>
       )}
     </div>
+    </OpenRecordContext.Provider>
   );
 };
 
