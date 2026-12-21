@@ -285,30 +285,44 @@ in SharePoint auf und führt den Schritt mit App-Berechtigungen aus.
 | `/api/reminders/run` | Erinnerungen sofort senden (nur Personen mit «Listen verwalten»), inkl. fälliger Kennzahlen-Messungen |
 | Timer `qmsReminders` | täglich gemäss `QMS_REMINDER_SCHEDULE` für alle Sites in `QMS_SITE_URLS` |
 
-**Einrichtung (einmalig):**
+**Einrichtung:** `scripts/Deploy-QmsBackend.ps1` erledigt die Schritte 1–4 und das Deployment idempotent
+(zuerst mit `-WhatIf`), für ein reines Code-Update `-OnlyCode`:
+
+```powershell
+./scripts/Deploy-QmsBackend.ps1 -TenantName <tenant> -SiteUrl https://<tenant>.sharepoint.com/sites/qms `
+  -FunctionAppName qms-backend-<tenant> -SenderMailbox qms@<domain> -PnPClientId <pnp-app-id> -WhatIf
+```
+
+Von Hand:
 
 1. **API-App-Registrierung** «QMS Backend» (genau dieser Name – SPFx fordert die Berechtigung über den Namen an):
-   *Expose an API* → Application ID URI z. B. `api://qms-backend`, Scope `user_impersonation` (Admins und Benutzer).
-2. **Function App** (Linux, Node 22) mit systemzugewiesener **Managed Identity** anlegen, Code deployen:
+   *Expose an API* → Application ID URI `api://<client-id>` (Vorschlag übernehmen), Scope `user_impersonation` (Admins und Benutzer).
+2. **Function App** (Linux, Node 22, Flex Consumption) mit systemzugewiesener **Managed Identity** anlegen.
+   CORS der Function App: `https://<tenant>.sharepoint.com` erlauben. Code lokal bauen und ohne Build in Azure
+   veröffentlichen (der Code nutzt `../src/common`, das nicht mit hochgeladen wird):
    ```bash
-   cd backend && npm ci && npm run build
-   func azure functionapp publish <function-app>
+   cd backend && npm ci && npm test && npm prune --omit=dev
+   func azure functionapp publish <function-app> --no-build
    ```
-   CORS der Function App: `https://<tenant>.sharepoint.com` erlauben.
-3. **Berechtigungen der Managed Identity** (Application): SharePoint `Sites.Selected` und Microsoft Graph `Mail.Send`
-   (App-Rollen per Graph/PowerShell zuweisen), danach Zugriff nur auf die QMS-Site:
+3. **Berechtigungen der Managed Identity:** SharePoint `Sites.Selected` (App-Rolle zuweisen), danach Zugriff nur auf die
+   QMS-Site – Inhaltsgenehmigung und Rechteprüfung je Element (`getUserEffectivePermissions`) brauchen mehr als Write:
    ```powershell
    Grant-PnPAzureADAppSitePermission -AppId <mi-app-id> -DisplayName 'QMS Backend' -Site https://<tenant>.sharepoint.com/sites/qms -Permissions Write
-   # Inhaltsgenehmigung (approve/deny) und Rechteprüfung je Element (getUserEffectivePermissions) brauchen mehr als Write:
    Set-PnPAzureADAppSitePermission -Site https://<tenant>.sharepoint.com/sites/qms -PermissionId <id> -Permissions FullControl
    ```
-   `Mail.Send` in Exchange auf das Absenderpostfach beschränken (RBAC for Applications bzw. Application Access Policy).
+   **Mails:** `Mail.Send` **nicht** in Entra zuweisen (gälte für alle Postfächer), sondern über Exchange Online
+   «RBAC for Applications» nur für das Absenderpostfach:
+   ```powershell
+   New-ServicePrincipal -AppId <mi-app-id> -ObjectId <mi-object-id> -DisplayName 'QMS Backend'
+   New-ManagementScope -Name 'QMS Absender' -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'qms@<domain>'"
+   New-ManagementRoleAssignment -App <mi-app-id> -Role 'Application Mail.Send' -CustomResourceScope 'QMS Absender'
+   ```
 4. **App-Einstellungen** der Function App (Vorlage: `backend/local.settings.sample.json`):
 
    | Einstellung | Beispiel |
    |---|---|
    | `QMS_TENANT_ID` | Tenant-ID |
-   | `QMS_API_AUDIENCE` | `api://qms-backend,<client-id der API-App>` |
+   | `QMS_API_AUDIENCE` | `api://<client-id>,<client-id>` (der API-App) |
    | `QMS_SITE_URLS` | `https://<tenant>.sharepoint.com/sites/qms` (mehrere mit Komma) |
    | `QMS_SENDER_MAILBOX` | `qms@<domain>` (leer = keine Mails) |
    | `QMS_LANGUAGE` | `de`, `en`, `fr` oder `it` (Mails) |

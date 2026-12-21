@@ -86,7 +86,7 @@ define([], function () {
     BackendNoSender: "Attention : aucune boîte d'envoi n'est configurée dans le backend – aucun e-mail ne sera envoyé.",
     BackendRemove: "Retirer le backend",
     BackendRemoved: "Backend retiré – le mode simple s'applique à nouveau.",
-    BackendResource: "Application ID URI de l'API (p. ex. api://qms-backend)",
+    BackendResource: "Application ID URI de l'API (api://<ID client>)",
     BackendSaveTest: "Enregistrer et tester",
     BackendSimpleMode: "Mode simple",
     BackendSimpleModeText: "Les approbations s'exécutent dans le navigateur. Les règles (principe des quatre yeux) ne s'appliquent que dans l'interface et peuvent être contournées avec des droits d'écriture ; aucun e-mail n'est envoyé. Configurez le backend pour les audits.",

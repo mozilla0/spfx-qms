@@ -61,7 +61,7 @@ export const BackendEditor: React.FC<{ service: QmsService }> = ({ service }) =>
             <input className={styles.field} value={url} placeholder="https://qms-backend.azurewebsites.net/api" onChange={e => setUrl(e.target.value)} />
           </label>
           <label>{strings.BackendResource}
-            <input className={styles.field} value={resource} placeholder="api://qms-backend" onChange={e => setResource(e.target.value)} />
+            <input className={styles.field} value={resource} placeholder="api://00000000-0000-0000-0000-000000000000" onChange={e => setResource(e.target.value)} />
           </label>
         </div>
         <div className={styles.actions}>

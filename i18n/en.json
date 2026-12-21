@@ -55,7 +55,7 @@
  "Anwendbarkeitserklärung mit {0} Massnahmen aus Anhang A angelegt.": "Statement of applicability created with {0} controls from Annex A.",
  "Anwendungsbereich des ISMS": "Scope of the ISMS",
  "Anwendungsbereich des Managementsystems": "Scope of the management system",
- "Application ID URI der API (z. B. api://qms-backend)": "Application ID URI of the API (e.g. api://qms-backend)",
+ "Application ID URI der API (api://<Client-ID>)": "Application ID URI of the API (api://<client ID>)",
  "Archiviert": "Archived",
  "Art": "Type",
  "Art;Element-ID;Titel;Abweichung": "Type;Item ID;Title;Finding",

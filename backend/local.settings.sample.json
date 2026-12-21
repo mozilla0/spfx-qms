@@ -5,7 +5,7 @@
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
 
     "QMS_TENANT_ID": "00000000-0000-0000-0000-000000000000",
-    "QMS_API_AUDIENCE": "api://qms-backend,00000000-0000-0000-0000-000000000000",
+    "QMS_API_AUDIENCE": "api://00000000-0000-0000-0000-000000000000,00000000-0000-0000-0000-000000000000",
     "QMS_SITE_URLS": "https://contoso.sharepoint.com/sites/qms",
     "QMS_SENDER_MAILBOX": "qms@contoso.ch",
     "QMS_LANGUAGE": "de",

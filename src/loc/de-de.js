@@ -86,7 +86,7 @@ define([], function () {
     BackendNoSender: "Achtung: Im Backend ist kein Absenderpostfach konfiguriert – es werden keine Mails versendet.",
     BackendRemove: "Backend entfernen",
     BackendRemoved: "Backend entfernt – es gilt wieder der einfache Modus.",
-    BackendResource: "Application ID URI der API (z. B. api://qms-backend)",
+    BackendResource: "Application ID URI der API (api://<Client-ID>)",
     BackendSaveTest: "Speichern und testen",
     BackendSimpleMode: "Einfacher Modus",
     BackendSimpleModeText: "Freigaben laufen im Browser. Die Regeln (Vier-Augen-Prinzip) gelten nur in der Oberfläche und lassen sich mit Schreibrechten umgehen; es werden keine Mails versendet. Für Audits das Backend einrichten.",

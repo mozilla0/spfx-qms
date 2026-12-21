@@ -55,7 +55,7 @@
  "Anwendbarkeitserklärung mit {0} Massnahmen aus Anhang A angelegt.": "Déclaration d'applicabilité créée avec {0} mesures de l'annexe A.",
  "Anwendungsbereich des ISMS": "Domaine d'application du SMSI",
  "Anwendungsbereich des Managementsystems": "Domaine d'application du système de management",
- "Application ID URI der API (z. B. api://qms-backend)": "Application ID URI de l'API (p. ex. api://qms-backend)",
+ "Application ID URI der API (api://<Client-ID>)": "Application ID URI de l'API (api://<ID client>)",
  "Archiviert": "Archivé",
  "Art": "Type",
  "Art;Element-ID;Titel;Abweichung": "Type;ID de l'élément;Titre;Écart",

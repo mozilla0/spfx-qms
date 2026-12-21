@@ -7,7 +7,8 @@
   - Installiert bzw. aktualisiert die App auf der Ziel-Site.
   Danach auf der Site eine Seite mit dem Webpart «QMS Einrichtung» anlegen und dort
   «QMS einrichten», «Beispieldaten anlegen» und «Seiten erstellen» ausführen.
-  Die Lösung benötigt keine API-Berechtigungen (nur SharePoint-REST im Benutzerkontext).
+  Die Lösung fordert nur die API-Berechtigung «QMS Backend / user_impersonation» an – genehmigen, sobald das
+  Backend eingerichtet ist (scripts/Deploy-QmsBackend.ps1). Ohne Backend läuft der einfache Modus.
 
 .EXAMPLE
   ./Deploy-Qms.ps1 -TenantAdminUrl https://<tenant>-admin.sharepoint.com `

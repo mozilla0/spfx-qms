@@ -55,7 +55,7 @@
  "Anwendbarkeitserklärung mit {0} Massnahmen aus Anhang A angelegt.": "Dichiarazione di applicabilità creata con {0} controlli dell'allegato A.",
  "Anwendungsbereich des ISMS": "Campo di applicazione del SGSI",
  "Anwendungsbereich des Managementsystems": "Campo di applicazione del sistema di gestione",
- "Application ID URI der API (z. B. api://qms-backend)": "Application ID URI dell'API (ad es. api://qms-backend)",
+ "Application ID URI der API (api://<Client-ID>)": "Application ID URI dell'API (api://<ID client>)",
  "Archiviert": "Archiviato",
  "Art": "Tipo",
  "Art;Element-ID;Titel;Abweichung": "Tipo;ID elemento;Titolo;Scostamento",
