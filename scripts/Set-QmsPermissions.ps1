@@ -155,7 +155,7 @@ try {
     # 1) Ist-Zustand exportieren
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $export = Join-Path $ExportFolder "qms-berechtigungen-vorher-$stamp.csv"
-    @($docList, $approvalList, $ackList | ForEach-Object { Get-ListAssignments $_ }) | Export-Csv -Path $export -NoTypeInformation -Encoding utf8
+    @($docList, $approvalList, $ackList | ForEach-Object { Get-ListAssignments $_ }) | Export-Csv -Path $export -Encoding utf8
     Write-Log "Ist-Zustand exportiert: $export"
 
     # 2) Berechtigungsstufen
@@ -178,7 +178,7 @@ try {
     $summary.Geprueft++
     $approverGroup = Get-PnPGroup -Identity $ApproverGroupName -ErrorAction SilentlyContinue
     if (-not $approverGroup -and $PSCmdlet.ShouldProcess($ApproverGroupName, 'SharePoint-Gruppe anlegen')) {
-        $approverGroup = Invoke-WithRetry { New-PnPSiteGroup -Site $SiteUrl -Name $ApproverGroupName -Owner $owners.Title -Description 'QMS: Rolleninhaber, die Prozesse und Dokumente freigeben' }
+        $approverGroup = Invoke-WithRetry { New-PnPGroup -Title $ApproverGroupName -Owner $owners.Title -Description 'QMS: Rolleninhaber, die Prozesse und Dokumente freigeben' }
         $summary.Geaendert++
         Write-Log "Gruppe «$ApproverGroupName» angelegt"
         # Lesezugriff auf die Site, damit Genehmigende ohne Mitgliedschaft die QMS-Seiten sehen
@@ -252,7 +252,7 @@ try {
 
     if (-not $WhatIfPreference) {
         $after = Join-Path $ExportFolder "qms-berechtigungen-nachher-$stamp.csv"
-        @($docList, $approvalList, $ackList | ForEach-Object { Get-ListAssignments $_ }) | Export-Csv -Path $after -NoTypeInformation -Encoding utf8
+        @($docList, $approvalList, $ackList | ForEach-Object { Get-ListAssignments $_ }) | Export-Csv -Path $after -Encoding utf8
         Write-Log "Neuer Zustand exportiert: $after"
     }
 }
