@@ -191,7 +191,10 @@ try {
         $roleOwners = @{}
         foreach ($item in Get-PnPListItem -List $lists.Roles -PageSize 500) {
             foreach ($u in @($item['QmsRoleOwners'])) {
-                if ($u -and $u.Email) { $roleOwners[$u.Email.ToLowerInvariant()] = $u }
+                if (-not $u -or -not $u.LookupId) { continue }
+                # Anmeldenamen über die Site-Benutzer-ID auflösen (zuverlässiger als die E-Mail-Adresse)
+                $user = Invoke-WithRetry { Get-PnPUser -Identity $u.LookupId -ErrorAction SilentlyContinue }
+                if ($user -and $user.Email) { $roleOwners[$user.Email.ToLowerInvariant()] = $user }
             }
         }
         $current = @(Get-PnPGroupMember -Group $ApproverGroupName -ErrorAction SilentlyContinue | Where-Object PrincipalType -eq 'User')
@@ -201,7 +204,7 @@ try {
             if ($currentMails -contains $mail) { continue }
             if ($PSCmdlet.ShouldProcess($ApproverGroupName, "Mitglied hinzufügen: $mail")) {
                 try {
-                    Invoke-WithRetry { Add-PnPGroupMember -Group $ApproverGroupName -EmailAddress $mail }
+                    Invoke-WithRetry { Add-PnPGroupMember -Group $ApproverGroupName -LoginName $roleOwners[$mail].LoginName }
                     $summary.Geaendert++
                     Write-Log "Rolleninhaber hinzugefügt: $mail"
                 } catch {
