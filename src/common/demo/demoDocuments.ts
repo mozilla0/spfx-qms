@@ -1,3 +1,4 @@
+import { DEMO_MARKDOWN } from './demoMarkdown';
 import { buildPdf, IPdfBlock } from './pdfBuilder';
 import { IDemoDocument, IDemoProcess, DEMO_PROCESSES } from './demoData';
 
@@ -87,6 +88,9 @@ function buildPdfDoc(process: IDemoProcess, doc: IDemoDocument): ArrayBuffer {
 
 export function buildDemoFile(process: IDemoProcess, doc: IDemoDocument): IDemoFile {
   const safe: string = doc.name.replace(/[\\/:*?"<>|#%]/g, '').replace(/\s+/g, '-');
+  if (doc.format === 'md') {
+    return { fileName: `${safe}.md`, content: DEMO_MARKDOWN[doc.name] || `# ${doc.name}\n\nProzess: ${process.title}\n` };
+  }
   return doc.format === 'csv'
     ? { fileName: `${safe}.csv`, content: buildCsv(process, doc) }
     : { fileName: `${safe}.pdf`, content: buildPdfDoc(process, doc) };

@@ -26,7 +26,7 @@ export interface IDemoDocument {
   /** Dateiname ohne Endung */
   name: string;
   type: 'Anleitung' | 'Dokumentation' | 'Formular' | 'Checkliste' | 'Vorlage' | 'Nachweis';
-  format: 'pdf' | 'csv';
+  format: 'pdf' | 'csv' | 'md';
   status: DemoDocStatus;
   /** Lesebestätigung erforderlich. */
   ack?: boolean;
@@ -242,6 +242,7 @@ export const DEMO_PROCESSES: IDemoProcess[] = [
     diagram: DIAGRAM_ORDER,
     documents: [
       { name: 'Arbeitsanweisung Auftragserfassung', type: 'Anleitung', format: 'pdf', status: 'approved' },
+      { name: 'Kurzanleitung Auftragserfassung', type: 'Anleitung', format: 'md', status: 'approved', ack: true },
       { name: 'Prozessbeschreibung Kundenauftrag', type: 'Dokumentation', format: 'pdf', status: 'pending' },
       { name: 'Checkliste Versandbereitschaft', type: 'Checkliste', format: 'csv', status: 'approved' }
     ] },

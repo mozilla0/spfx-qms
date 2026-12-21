@@ -215,7 +215,7 @@ Fiktive Musterfirma (Handel/Produktion), definiert in `src/common/demo/demoData.
   einige Überprüfungstermine bewusst überfällig, mehrere Prozesse mit dem ausführenden Benutzer als Eigner
 - 5 BPMN-Diagramme (SVG, aus `bpmnBuilder.ts` erzeugt) mit klickbaren Sub-Prozessen:
   Kundenauftrag abwickeln, Reklamation bearbeiten, Interne Audits durchführen, Neue Mitarbeitende einführen, Offerte erstellen
-- 24 Dokumente (PDF und CSV) mit gemischtem Freigabestatus, drei davon mit Lesebestätigungspflicht
+- 25 Dokumente (PDF, CSV und Markdown) mit gemischtem Freigabestatus, vier davon mit Lesebestätigungspflicht
 - Freigabeverlauf, zwei offene Freigaben zum Ausprobieren, eine Lesebestätigung
 - ISMS: 8 Informationswerte, 10 Risiken, 8 Massnahmen, 4 Audits, 2 Management-Reviews, 6 Lieferanten,
   4 Sicherheitsvorfälle, 6 rechtliche Anforderungen, 4 Schulungen; Umsetzungsstand für 67 SoA-Massnahmen
