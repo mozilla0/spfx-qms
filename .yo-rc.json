@@ -1,0 +1,22 @@
+{
+  "@microsoft/generator-sharepoint": {
+    "whichFolder": "subdir",
+    "solutionName": "qms-spfx",
+    "environment": "spo",
+    "packageManager": "npm",
+    "skipFeatureDeployment": true,
+    "useGulp": false,
+    "componentType": "webpart",
+    "template": "react",
+    "componentName": "ProcessMap",
+    "componentDescription": "QMS Prozesslandkarte",
+    "plusBeta": false,
+    "isCreatingSolution": true,
+    "nodeVersion": "22.23.5",
+    "sdksVersions": {},
+    "version": "1.24.1",
+    "libraryName": "qms-spfx",
+    "libraryId": "28f373fc-eca9-4ac5-b7f7-18be4a72d20a",
+    "solutionShortDescription": "QMS Prozesslandkarte"
+  }
+}
