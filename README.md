@@ -164,7 +164,8 @@ Interne Spaltennamen sind mit `Qms` präfixiert und haben fixe IDs – keine Kol
   Prozesseigner, Reihenfolge, Status, Version, Gültig ab, nächste Überprüfung, Input, Output, Kennzahlen, Normbezug
 - **QMS Prozessdokumente** (`QmsProzessdokumente`): Prozess, Dokumenttyp (Diagramm, Anleitung, …), Rolle,
   Verantwortlich, nächste Überprüfung, Intervall, Lesebestätigung erforderlich; Haupt-/Nebenversionen und
-  Inhaltsgenehmigung aktiv
+  Inhaltsgenehmigung aktiv. Prozess, Dokumenttyp und Rolle sind Pflichtfelder – ein Dokument ohne sie
+  erscheint auf keiner Prozessseite. «Einrichten» setzt das auch bei bestehenden Installationen.
 - **QMS Freigaben**, **QMS Lesebestätigungen** und die ISMS-Register (siehe oben); alle Listen versioniert
 
 ## Build & Deployment

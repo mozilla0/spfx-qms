@@ -175,9 +175,9 @@ export const QMS_LISTS: IQmsListDef[] = [
     template: 101,
     enableApproval: true,
     fields: [
-      { id: '22edb6b4-996f-40ff-b521-f282c38d8b7e', name: 'QmsDocProcess', displayName: 'Prozess', kind: 'Lookup', lookupList: 'processes', inView: true },
-      { id: '0bb858b2-6788-455b-b663-ff895ee28575', name: 'QmsDocType', displayName: 'Dokumenttyp', kind: 'Choice', choices: QMS_DOCTYPE_CHOICES, defaultValue: 'Dokumentation', inView: true },
-      { id: 'cb82743e-e546-47db-8f50-14314fbf2582', name: 'QmsDocRole', displayName: 'Rolle', kind: 'Lookup', lookupList: 'roles', inView: true },
+      { id: '22edb6b4-996f-40ff-b521-f282c38d8b7e', name: 'QmsDocProcess', displayName: 'Prozess', kind: 'Lookup', lookupList: 'processes', required: true, inView: true },
+      { id: '0bb858b2-6788-455b-b663-ff895ee28575', name: 'QmsDocType', displayName: 'Dokumenttyp', kind: 'Choice', choices: QMS_DOCTYPE_CHOICES, defaultValue: 'Dokumentation', required: true, inView: true },
+      { id: 'cb82743e-e546-47db-8f50-14314fbf2582', name: 'QmsDocRole', displayName: 'Rolle', kind: 'Lookup', lookupList: 'roles', required: true, inView: true },
       F('QmsDocOwner', 'Dokumentverantwortliche/r', 'User', { inView: true }),
       F('QmsNextReview', 'Nächste Überprüfung', 'DateTime', { inView: true }),
       F('QmsReviewInterval', 'Prüfintervall (Monate)', 'Number', { defaultValue: '12' }),

@@ -286,11 +286,19 @@ export class QmsProvisioner {
     taxonomy: { sspId: string; termSetId: string } | undefined,
     log: QmsLogger
   ): Promise<void> {
+    let existing: { Id: string; Required: boolean } | undefined;
     try {
-      await list.fields.getByInternalNameOrTitle(field.name).select('Id')();
-      return;
+      existing = await list.fields.getByInternalNameOrTitle(field.name).select('Id', 'Required')();
     } catch {
       // fehlt → anlegen
+    }
+    if (existing) {
+      // Pflichtfeld-Status bei bestehenden Installationen nachführen (nur verschärfen, nie lockern)
+      if (field.required && !existing.Required) {
+        await list.fields.getById(existing.Id).update({ Required: true });
+        log(`Spalte «${field.displayName}» in «${listDef.title}» ist jetzt ein Pflichtfeld.`, 'success');
+      }
+      return;
     }
     const options: number = INTERNAL_NAME_HINT | ADD_TO_ALL_CT | (field.inView ? ADD_TO_DEFAULT_VIEW : 0);
 
