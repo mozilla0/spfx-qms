@@ -222,3 +222,15 @@ genau diese Elemente in den Papierkorb und setzt die geänderten SoA-Einträge z
 ```bash
 npm start                # heft start, Workbench: https://<tenant>.sharepoint.com/_layouts/15/workbench.aspx
 ```
+
+## Lizenz
+
+Copyright (C) 2026 mozilla0 (https://github.com/mozilla0)
+
+Dieses Projekt steht unter der **GNU Affero General Public License v3.0** (`AGPL-3.0-only`) – siehe [LICENSE](LICENSE).
+
+Kurz zusammengefasst (verbindlich ist der Lizenztext): Du darfst die Lösung nutzen, verändern und weitergeben.
+Wer eine veränderte Fassung weitergibt **oder Benutzerinnen und Benutzern über ein Netzwerk zur Verfügung stellt**
+(z. B. als Lösung in einem SharePoint-Tenant für Dritte), muss den Quellcode dieser Fassung unter derselben Lizenz
+zugänglich machen.
+
