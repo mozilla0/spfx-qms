@@ -8,6 +8,7 @@ import { cx, errorMessage, qmsStyles as qms, QmsButton, QmsChip, QmsSkeleton } f
 import { QmsDialog } from './QmsDialog';
 import { QmsIcon } from './QmsIcon';
 import styles from './RecordForm.module.scss';
+import { t } from '../i18n';
 import * as strings from 'QmsStrings';
 
 interface IRef { id: number; title: string; email?: string }
@@ -111,7 +112,7 @@ const PeoplePicker: React.FC<{ service: QmsService; value: IRef[]; multi: boolea
 export const RecordForm: React.FC<IRecordFormProps> = ({ service, listKey, itemId, anchor, onClose, onSaved }) => {
   const def: IQmsListDef = getListDef(listKey);
   const register = getRegister(listKey);
-  const titleLabel: string = (register && register.columns.filter(c => c.kind === 'title')[0]?.label) || strings.FormTitle;
+  const titleLabel: string = t((register && register.columns.filter(c => c.kind === 'title')[0]?.label) || '') || strings.FormTitle;
   const fields: IQmsFieldDef[] = def.fields.filter(f => f.kind !== 'Category');
   const [values, setValues] = React.useState<FormValues | undefined>(itemId ? undefined : {});
   const [lookups, setLookups] = React.useState<Record<string, IRef[]>>({});
@@ -243,7 +244,7 @@ export const RecordForm: React.FC<IRecordFormProps> = ({ service, listKey, itemI
             <div className={styles.chips} role="radiogroup" aria-labelledby={`${fieldId(f.name)}-label`}>
               {choices.map(c => (
                 <button key={c} type="button" role="radio" aria-checked={v === c} className={cx(styles.chip, v === c && styles.chipActive)}
-                  onClick={() => set(f.name, v === c && !f.required ? undefined : c)}>{c}</button>
+                  onClick={() => set(f.name, v === c && !f.required ? undefined : c)}>{t(c)}</button>
               ))}
             </div>
           );
@@ -251,13 +252,13 @@ export const RecordForm: React.FC<IRecordFormProps> = ({ service, listKey, itemI
         return (
           <select id={fieldId(f.name)} className={cx(styles.input, bad && styles.invalid)} value={(v as string) || ''} onChange={e => set(f.name, e.target.value || undefined)}>
             <option value="">{strings.FormSelect}</option>
-            {choices.map(c => <option key={c} value={c}>{c}</option>)}
+            {choices.map(c => <option key={c} value={c}>{t(c)}</option>)}
           </select>
         );
       }
       case 'User':
       case 'UserMulti':
-        return <PeoplePicker service={service} multi={f.kind === 'UserMulti'} label={f.displayName}
+        return <PeoplePicker service={service} multi={f.kind === 'UserMulti'} label={t(f.displayName)}
           value={f.kind === 'User' ? (v ? [v as IRef] : []) : ((v as IRef[]) || [])}
           onChange={list2 => set(f.name, f.kind === 'User' ? list2[0] : list2)} />;
       case 'Lookup': {
@@ -304,8 +305,8 @@ export const RecordForm: React.FC<IRecordFormProps> = ({ service, listKey, itemI
   return (
     <QmsDialog anchor={anchor} onClose={onClose}
       icon={<span className={qms.cardIcon}><QmsIcon name={itemId ? 'edit' : 'plus'} /></span>}
-      title={itemId ? strings.FormEdit.replace('{0}', register ? register.title : def.title) : strings.FormNew.replace('{0}', register ? register.title : def.title)}
-      subtitle={def.description}
+      title={itemId ? strings.FormEdit.replace('{0}', t(register ? register.title : def.title)) : strings.FormNew.replace('{0}', t(register ? register.title : def.title))}
+      subtitle={t(def.description)}
       footer={<>
         <span className={styles.footerLeft}>
           {(score !== undefined || residual !== undefined) && <>{scoreChip(strings.FormScoreInherent, score)}{scoreChip(strings.FormScoreResidual, residual)}</>}
@@ -328,11 +329,11 @@ export const RecordForm: React.FC<IRecordFormProps> = ({ service, listKey, itemI
           {fields.map(f => (
             <div key={f.name} className={cx(styles.field, isWide(f) && styles.wide)}>
               <label htmlFor={fieldId(f.name)} id={`${fieldId(f.name)}-label`} className={styles.label}>
-                {f.displayName.replace(/\s*\(1[–-]5\)/, '')}{f.required && <span className={styles.req}>*</span>}
+                {t(f.displayName).replace(/\s*\(1[–-]5\)/, '')}{f.required && <span className={styles.req}>*</span>}
                 {isScale(f) && <span className={styles.hint}>1 = {strings.FormScaleLow} · 5 = {strings.FormScaleHigh}</span>}
               </label>
               {renderControl(f)}
-              {f.description && <span className={styles.help}>{f.description}</span>}
+              {f.description && <span className={styles.help}>{t(f.description)}</span>}
             </div>
           ))}
           <button type="submit" hidden />

@@ -61,6 +61,11 @@ export interface IQmsProcess {
   reviewInterval?: number;
   approvedBy?: IQmsPerson;
   approvedOn?: Date;
+  resources?: string;
+  sipocSuppliers?: string;
+  sipocCustomers?: string;
+  consultedRoles?: IQmsLookup[];
+  informedRoles?: IQmsLookup[];
 }
 
 export enum QmsModerationStatus {
@@ -91,6 +96,8 @@ export interface IQmsDocument {
   reviewInterval?: number;
   requiresAck?: boolean;
   checkedOutBy?: IQmsPerson;
+  docNumber?: string;
+  normReference?: string;
 }
 
 export interface IQmsLandscape {
@@ -121,6 +128,8 @@ export interface IQmsApproval {
   decidedOn?: Date;
   comment?: string;
   created?: Date;
+  /** «Prüfung» (Stufe 1 bei zweistufiger Freigabe) oder «Freigabe». */
+  stage?: string;
 }
 
 export interface IQmsAck {

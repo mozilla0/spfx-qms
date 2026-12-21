@@ -11,6 +11,11 @@ import { processUrl, withParam } from '../../../common/links';
 import { ApprovalPanel } from '../../../common/ui/ApprovalPanel';
 import { QmsWorkflow } from '../../../common/QmsWorkflow';
 import { RecordForm } from '../../../common/ui/RecordForm';
+import { RawItem } from '../../../common/QmsService';
+import { IQmsDocument, IQmsProcess } from '../../../common/models';
+import { KPI_EXPAND, KPI_SELECT } from '../../../common/kpis';
+import { t } from '../../../common/i18n';
+import { ProcessKpis, ProcessRisks, ProcessView, Sipoc, Turtle, ViewSwitch } from './ProcessViews';
 import styles from './ProcessInfo.module.scss';
 import * as strings from 'QmsStrings';
 
@@ -32,6 +37,25 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
   const landscape = useAsync<IQmsLandscape>(() => service.getLandscape(), [service]);
   const roles = useAsync<IQmsRole[]>(() => (props.showRoleOwners ? service.getRoles() : Promise.resolve([])), [service, props.showRoleOwners]);
   const [editing, setEditing] = React.useState<boolean>(false);
+  const [view, setView] = React.useState<ProcessView>('flow');
+  const processId: number | undefined = process ? process.id : undefined;
+  const extra = useAsync<{ docs: IQmsDocument[]; kpis: RawItem[]; risks: RawItem[] }>(async () => {
+    if (!processId) {
+      return { docs: [], kpis: [], risks: [] };
+    }
+    const safe = <T,>(p: Promise<T>, f: T): Promise<T> => p.catch(() => f);
+    const [docs, kpis, risks] = await Promise.all([
+      safe(service.getDocuments(processId), [] as IQmsDocument[]),
+      safe(service.getRegisterItems('kpis', KPI_SELECT, KPI_EXPAND), [] as RawItem[]),
+      safe(service.getRegisterItems('risks', ['Id', 'Title', 'QmsRiskType', 'QmsLikelihood', 'QmsImpact', 'QmsResidualLikelihood',
+        'QmsResidualImpact', 'QmsTreatment', 'QmsRegisterStatus', 'QmsRiskProcess/Id'], ['QmsRiskProcess']), [] as RawItem[])
+    ]);
+    return {
+      docs,
+      kpis: kpis.filter(k => k.QmsKpiProcess && k.QmsKpiProcess.Id === processId),
+      risks: risks.filter(r => r.QmsRiskProcess && r.QmsRiskProcess.Id === processId)
+    };
+  }, [service, processId]);
   const anchorRef = React.useRef<HTMLDivElement>(null);
 
   if (loading && !process) {
@@ -49,6 +73,7 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
   const category: IQmsCategory | undefined = data && group ? data.categories.filter(c => c.key === group.categoryKey)[0] : undefined;
   const role: IQmsRole | undefined = roles.data && process.role ? roles.data.filter(r => r.id === process.role!.id)[0] : undefined;
   const overdue: boolean = !!process.nextReview && process.nextReview.getTime() < Date.now();
+  const subProcesses: IQmsProcess[] = data ? data.processes.filter(p => p.parent && p.parent.id === process.id && p.status !== 'Archiviert') : [];
 
   const breadcrumb: React.ReactNode = (
     <span className={styles.breadcrumb}>
@@ -66,7 +91,7 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
       title={process.title}
       subtitle={breadcrumb}
       actions={<>
-        {process.status && <QmsChip tone={statusTone(process.status)} dot>{process.status}</QmsChip>}
+        {process.status && <QmsChip tone={statusTone(process.status)} dot>{t(process.status)}</QmsChip>}
         {process.version && <QmsChip>{strings.InfoVersionShort} {process.version}</QmsChip>}
         <QmsButton variant="subtle" icon="edit" onClick={() => setEditing(true)}>{strings.Edit}</QmsButton>
       </>}
@@ -107,7 +132,11 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
         )}
       </div>
 
-      {(process.input || process.output) && (
+      <div className={styles.viewHead}>
+        <h3 className={styles.sectionTitle}><QmsIcon name="process" size={14} /> {t('Prozessmodell')}</h3>
+        <ViewSwitch value={view} onChange={setView} />
+      </div>
+      {view === 'flow' && (
         <div className={styles.flow} aria-label={strings.InfoFlow}>
           <div className={styles.flowBox}>
             <div className={styles.flowLabel}>{strings.FieldInput}</div>
@@ -124,11 +153,28 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
           </div>
         </div>
       )}
+      {view === 'turtle' && (
+        <Turtle process={process} role={role} subProcesses={subProcesses} documents={extra.data ? extra.data.docs : []}
+          kpis={extra.data ? extra.data.kpis : []} />
+      )}
+      {view === 'sipoc' && <Sipoc process={process} subProcesses={subProcesses} />}
 
-      {process.kpi && (
+      {extra.data && extra.data.kpis.length > 0 ? (
+        <div className={styles.section}>
+          <h3 className={styles.sectionTitle}><QmsIcon name="chart" size={14} /> {strings.FieldKpi}</h3>
+          <ProcessKpis kpis={extra.data.kpis} />
+        </div>
+      ) : process.kpi && (
         <div className={styles.kpi}>
           <div className={styles.flowLabel}><QmsIcon name="shield" size={14} /> {strings.FieldKpi}</div>
           <div className={styles.flowText}>{process.kpi}</div>
+        </div>
+      )}
+
+      {extra.data && extra.data.risks.length > 0 && (
+        <div className={styles.section}>
+          <h3 className={styles.sectionTitle}><QmsIcon name="warning" size={14} /> {t('Chancen und Risiken')}</h3>
+          <ProcessRisks risks={extra.data.risks} />
         </div>
       )}
 

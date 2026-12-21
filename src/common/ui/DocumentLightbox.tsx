@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { QmsService } from '../QmsService';
-import { IQmsDocument } from '../models';
+import { IQmsDocument, QmsModerationStatus } from '../models';
+import { IQmsSettings } from '../settings';
+import { t } from '../i18n';
 import { downloadUrl, fileOpenUrl, previewKind, PreviewKind, previewUrl } from '../links';
-import { cx, qmsStyles as qms, QmsButton, QmsChip, QmsFileBadge, QmsSkeleton } from './components';
+import { cx, qmsStyles as qms, QmsButton, QmsChip, QmsFileBadge, QmsSkeleton, useAsync } from './components';
 import styles from './DocumentLightbox.module.scss';
 import * as strings from 'QmsStrings';
 
@@ -109,6 +111,22 @@ export const DocumentLightbox: React.FC<IDocumentLightboxProps> = ({ service, do
   const kind: PreviewKind = previewKind(doc.extension);
   const [frameLoaded, setFrameLoaded] = React.useState<boolean>(false);
   const title: string = (doc.title || doc.name.replace(/\.[^.]+$/, '')).replace(/[-_]+/g, ' ');
+  const settings = useAsync<IQmsSettings>(() => service.getSettings(), [service]);
+  const [copied, setCopied] = React.useState<boolean>(false);
+  // Wasserzeichen für nicht freigegebene Fassungen (Dokumentenlenkung, ISO 9001 Kap. 7.5.3)
+  const watermark: string | undefined = !settings.data || !settings.data.watermark || doc.moderationStatus === undefined ||
+    doc.moderationStatus === QmsModerationStatus.Approved ? undefined
+    : doc.moderationStatus === QmsModerationStatus.Pending ? t('In Prüfung')
+      : doc.moderationStatus === QmsModerationStatus.Denied ? t('Abgelehnt') : t('Entwurf');
+  const copyLink = (): void => {
+    const url: string = service.absoluteUrl(doc.serverRelativeUrl);
+    const done = (): void => { setCopied(true); setTimeout(() => setCopied(false), 1800); };
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(done).catch(() => window.prompt(t('Link'), url));
+    } else {
+      window.prompt(t('Link'), url);
+    }
+  };
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -141,9 +159,11 @@ export const DocumentLightbox: React.FC<IDocumentLightboxProps> = ({ service, do
           <QmsFileBadge extension={doc.extension} />
           <div className={styles.titles}>
             <div className={styles.title}>{title}</div>
-            <div className={styles.meta}>{doc.name}</div>
+            <div className={styles.meta}>{doc.docNumber ? `${doc.docNumber} · ` : ''}{doc.name}</div>
           </div>
+          {watermark && <QmsChip tone="warning" dot>{watermark}</QmsChip>}
           {doc.uiVersion && <QmsChip tone="neutral">v{doc.uiVersion}</QmsChip>}
+          <QmsButton variant="subtle" icon={copied ? 'check' : 'link'} title={copied ? t('Link kopiert') : t('Link kopieren (zeigt immer die gültige Fassung)')} onClick={copyLink} />
           <QmsButton variant="subtle" icon="download" title={strings.PreviewDownload} href={downloadUrl(service.webAbsoluteUrl, doc.serverRelativeUrl)} />
           <QmsButton variant="subtle" icon="external" title={strings.PreviewOpen} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" />
           <button ref={closeRef} type="button" className={cx(qms.button, qms.iconButton)} title={strings.PreviewClose} aria-label={strings.PreviewClose} onClick={onClose}>
@@ -160,6 +180,7 @@ export const DocumentLightbox: React.FC<IDocumentLightboxProps> = ({ service, do
                 title={title} onLoad={() => setFrameLoaded(true)} />
             </>
           )}
+          {watermark && <div className={styles.watermark} aria-hidden="true"><span>{watermark}</span></div>}
         </div>
         {footer && <div className={styles.footer}>{footer}</div>}
       </div>

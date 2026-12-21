@@ -8,8 +8,10 @@ import {
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './QmsSetup.module.scss';
 import { ThemeEditor } from './ThemeEditor';
+import { SettingsEditor } from './SettingsEditor';
 import { sendReminders } from '../../../common/qmsReminders';
 import { defaultCockpitPageUrl, defaultProcessPageUrl } from '../../../common/links';
+import { t } from '../../../common/i18n';
 import * as strings from 'QmsStrings';
 
 export interface IQmsSetupProps {
@@ -99,7 +101,7 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
                     <QmsIcon name={l.exists && l.missingFields.length === 0 ? 'check' : 'warning'} size={14} />
                   </span>
                   <span className={qms.rowMain}>
-                    <span className={qms.rowTitle}>{l.exists ? <a href={l.url} target="_blank" rel="noopener noreferrer" data-interception="off">{l.title.replace(/^QMS /, '')}</a> : l.title.replace(/^QMS /, '')}</span>
+                    <span className={qms.rowTitle}>{l.exists ? <a href={l.url} target="_blank" rel="noopener noreferrer" data-interception="off">{t(l.title.replace(/^QMS /, ''))}</a> : t(l.title.replace(/^QMS /, ''))}</span>
                     <span className={qms.rowMeta}>
                       {!l.exists ? strings.SetupListMissing
                         : l.missingFields.length > 0 ? strings.SetupFieldsMissingCount.replace('{0}', String(l.missingFields.length))
@@ -181,6 +183,7 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
       )}
 
       <ThemeEditor service={service} />
+      <SettingsEditor service={service} />
 
       {log.length > 0 && (
         <div className={styles.log} role="log" aria-live="polite">

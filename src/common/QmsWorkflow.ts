@@ -1,7 +1,9 @@
 import '@pnp/sp/regional-settings/web';
 import { IList } from '@pnp/sp/lists';
 import { QmsService } from './QmsService';
-import { IQmsApproval, IQmsCurrentUser, IQmsDocument, IQmsPerson, IQmsProcess, IQmsRole, QmsApprovalTarget } from './models';
+import { IQmsApproval, IQmsCurrentUser, IQmsDocument, IQmsLandscape, IQmsPerson, IQmsProcess, IQmsRole, QmsApprovalTarget } from './models';
+import { docNumberParts, IQmsSettings, nextDocNumber } from './settings';
+import { t } from './i18n';
 
 /** Angaben zum Objekt, das freigegeben werden soll. */
 export interface IQmsApprovalSubject {
@@ -16,6 +18,12 @@ export interface IQmsApprovalSubject {
   roleId?: number;
   reviewInterval?: number;
   checkedOutBy?: IQmsPerson;
+  /** Prüfende Person bei zweistufiger Freigabe (Prozesseigner bzw. Dokumentverantwortliche/r). */
+  reviewer?: IQmsPerson;
+  /** Nur Dokumente: für die Dokumentnummer. */
+  processId?: number;
+  docType?: string;
+  docNumber?: string;
 }
 
 export interface IQmsWorkflowResult {
@@ -56,7 +64,8 @@ export class QmsWorkflow {
       url: `${processPageUrl}${processPageUrl.indexOf('?') >= 0 ? '&' : '?'}pid=${process.id}`,
       version: process.version,
       roleId: process.role ? process.role.id : undefined,
-      reviewInterval: process.reviewInterval
+      reviewInterval: process.reviewInterval,
+      reviewer: process.owner
     };
   }
 
@@ -70,7 +79,11 @@ export class QmsWorkflow {
       fileUrl: doc.serverRelativeUrl,
       roleId: doc.role ? doc.role.id : undefined,
       reviewInterval: doc.reviewInterval,
-      checkedOutBy: doc.checkedOutBy
+      checkedOutBy: doc.checkedOutBy,
+      reviewer: doc.owner,
+      processId: doc.process ? doc.process.id : undefined,
+      docType: doc.docType,
+      docNumber: doc.docNumber
     };
   }
 
@@ -88,22 +101,30 @@ export class QmsWorkflow {
   public async request(subject: IQmsApprovalSubject, comment: string, tasksPageUrl?: string): Promise<IQmsWorkflowResult> {
     const sp = this._svc.sp;
     const me: IQmsCurrentUser = await this._svc.getCurrentUser();
+    const settings: IQmsSettings = await this._svc.getSettings();
     if (await this.pendingFor(subject.target, subject.itemId, true)) {
-      throw new Error('Für dieses Element läuft bereits eine Freigabe.');
+      throw new Error(t('Für dieses Element läuft bereits eine Freigabe.'));
     }
     if (subject.checkedOutBy) {
-      throw new Error(`Das Dokument ist von ${subject.checkedOutBy.title} ausgecheckt. Bitte zuerst einchecken.`);
+      throw new Error(t('Das Dokument ist von {0} ausgecheckt. Bitte zuerst einchecken.').replace('{0}', subject.checkedOutBy.title));
     }
-    const approvers: IQmsPerson[] = (await this.approversForRole(subject.roleId)).filter(p => p.id !== me.id);
+    const roleApprovers: IQmsPerson[] = (await this.approversForRole(subject.roleId)).filter(p => p.id !== me.id);
+    // Zweistufig: zuerst Prüfung durch Prozesseigner/Dokumentverantwortliche (falls vorhanden und nicht selbst einreichend)
+    const twoStage: boolean = settings.approvalStages === 2;
+    const reviewer: IQmsPerson | undefined = twoStage && subject.reviewer && subject.reviewer.id !== me.id ? subject.reviewer : undefined;
+    const stage: string = twoStage ? 'Prüfung' : 'Freigabe';
+    const approvers: IQmsPerson[] = reviewer ? [reviewer] : roleApprovers;
     if (approvers.length === 0) {
-      throw new Error('Keine Genehmigenden gefunden: Die verantwortliche Rolle braucht mindestens einen Rolleninhaber, ' +
-        'der nicht selbst einreicht (Vier-Augen-Prinzip).');
+      throw new Error(t('Keine Genehmigenden gefunden: Die verantwortliche Rolle braucht mindestens einen Rolleninhaber, der nicht selbst einreicht (Vier-Augen-Prinzip).'));
     }
 
     if (subject.target === 'Dokument' && subject.fileUrl) {
+      if (settings.docNumbers && !subject.docNumber) {
+        await this._assignDocNumber(subject, settings);
+      }
       // Hauptversion veröffentlichen → Status «Ausstehend» in der Inhaltsgenehmigung
       try {
-        await sp.web.getFileByServerRelativePath(subject.fileUrl).publish(comment || 'Zur Freigabe eingereicht');
+        await sp.web.getFileByServerRelativePath(subject.fileUrl).publish(comment || t('Zur Freigabe eingereicht'));
       } catch {
         // bereits veröffentlicht bzw. ausstehend – Antrag trotzdem erfassen
       }
@@ -111,7 +132,7 @@ export class QmsWorkflow {
       await this._list('processes').items.getById(subject.itemId).update({ QmsStatus: 'In Prüfung' });
     }
 
-    await this._list('approvals').items.add({
+    await this._addApproval({
       Title: subject.title,
       QmsApprovalTarget: subject.target,
       QmsApprovalItemId: subject.itemId,
@@ -121,14 +142,16 @@ export class QmsWorkflow {
       QmsApprovalRequesterId: me.id,
       QmsApprovalApproversId: approvers.map(a => a.id),
       QmsApprovalRequestComment: comment || null
-    });
+    }, stage);
     this._svc.invalidate('approvals', 'landscape', 'docs');
 
     const mailSent: boolean = await this._svc.sendMail(
       approvers.map(a => a.email || ''),
-      `Freigabe angefordert: ${subject.title}`,
-      mailHtml(`${me.title} bittet um Freigabe von «${subject.title}»${subject.version ? ` (Version ${subject.version})` : ''}.`,
-        comment, [['Öffnen', subject.url], ...(tasksPageUrl ? [['Meine Aufgaben', tasksPageUrl] as [string, string]] : [])]));
+      `${stage === 'Prüfung' ? t('Prüfung angefordert') : t('Freigabe angefordert')}: ${subject.title}`,
+      mailHtml(t('{0} bittet um {1} von «{2}».').replace('{0}', me.title)
+        .replace('{1}', stage === 'Prüfung' ? t('Prüfung') : t('Freigabe')).replace('{2}', subject.title) +
+        (subject.version ? ` (${t('Version')} ${subject.version})` : ''),
+        comment, [[t('Öffnen'), subject.url], ...(tasksPageUrl ? [[t('Meine Aufgaben'), tasksPageUrl] as [string, string]] : [])]));
     return { mailSent };
   }
 
@@ -136,16 +159,19 @@ export class QmsWorkflow {
     const sp = this._svc.sp;
     const me: IQmsCurrentUser = await this._svc.getCurrentUser();
     if (approval.status !== 'Ausstehend') {
-      throw new Error('Dieser Antrag ist bereits abgeschlossen.');
+      throw new Error(t('Dieser Antrag ist bereits abgeschlossen.'));
     }
     if (approval.requester && approval.requester.id === me.id) {
-      throw new Error('Vier-Augen-Prinzip: Eigene Anträge können nicht selbst entschieden werden.');
+      throw new Error(t('Vier-Augen-Prinzip: Eigene Anträge können nicht selbst entschieden werden.'));
     }
     if (!approval.approvers.some(a => a.id === me.id)) {
-      throw new Error('Du bist für diesen Antrag nicht als Genehmigende/r eingetragen.');
+      throw new Error(t('Du bist für diesen Antrag nicht als Genehmigende/r eingetragen.'));
     }
     if (!approve && !comment.trim()) {
-      throw new Error('Bitte eine Begründung für die Ablehnung angeben.');
+      throw new Error(t('Bitte eine Begründung für die Ablehnung angeben.'));
+    }
+    if (approve && approval.stage === 'Prüfung') {
+      return this._forwardToApproval(approval, me, comment);
     }
 
     const now: Date = new Date();
@@ -158,13 +184,12 @@ export class QmsWorkflow {
           const next: Date = addMonths(now, item.QmsReviewInterval || DEFAULT_INTERVAL_MONTHS);
           // Prüfdatum ohne neue Version setzen, sonst würde die Freigabe zurückgesetzt
           await item.validateUpdateListItem([{ FieldName: 'QmsNextReview', FieldValue: await this._formDate(next) }], true);
-          await file.approve(comment || 'Freigegeben');
+          await file.approve(comment || t('Freigegeben'));
         } else {
           await file.deny(comment);
         }
       } catch (e) {
-        throw new Error('Die Inhaltsgenehmigung konnte nicht gesetzt werden. Genehmigende brauchen in der Bibliothek ' +
-          `das Recht «Elemente genehmigen» (z. B. Gruppe «Genehmigende» oder Besitzer). Details: ${(e as Error).message}`);
+        throw new Error(`${t('Die Inhaltsgenehmigung konnte nicht gesetzt werden. Genehmigende brauchen in der Bibliothek das Recht «Elemente genehmigen» (z. B. Gruppe «Genehmigende» oder Besitzer).')} ${(e as Error).message}`);
       }
     } else {
       const processes = this._list('processes');
@@ -193,23 +218,23 @@ export class QmsWorkflow {
 
     const mailSent: boolean = await this._svc.sendMail(
       [approval.requester && approval.requester.email || ''],
-      `${approve ? 'Freigegeben' : 'Abgelehnt'}: ${approval.title}`,
-      mailHtml(`${me.title} hat «${approval.title}» ${approve ? 'freigegeben' : 'abgelehnt'}.`, comment,
-        approval.itemUrl ? [['Öffnen', approval.itemUrl]] : []));
+      `${approve ? t('Freigegeben') : t('Abgelehnt')}: ${approval.title}`,
+      mailHtml((approve ? t('{0} hat «{1}» freigegeben.') : t('{0} hat «{1}» abgelehnt.')).replace('{0}', me.title).replace('{1}', approval.title), comment,
+        approval.itemUrl ? [[t('Öffnen'), approval.itemUrl]] : []));
     return { mailSent };
   }
 
   public async withdraw(approval: IQmsApproval): Promise<void> {
     const me: IQmsCurrentUser = await this._svc.getCurrentUser();
     if (approval.status !== 'Ausstehend') {
-      throw new Error('Dieser Antrag ist bereits abgeschlossen.');
+      throw new Error(t('Dieser Antrag ist bereits abgeschlossen.'));
     }
     if (!approval.requester || approval.requester.id !== me.id) {
-      throw new Error('Nur die antragstellende Person kann den Antrag zurückziehen.');
+      throw new Error(t('Nur die antragstellende Person kann den Antrag zurückziehen.'));
     }
     if (approval.target === 'Dokument') {
       try {
-        await this._svc.sp.web.getFileByServerRelativePath(await this._fileUrl(approval.itemId)).unpublish('Freigabe zurückgezogen');
+        await this._svc.sp.web.getFileByServerRelativePath(await this._fileUrl(approval.itemId)).unpublish(t('Freigabe zurückgezogen'));
       } catch {
         // Datei bereits unveröffentlicht
       }
@@ -243,6 +268,76 @@ export class QmsWorkflow {
   }
 
   // ---------------------------------------------------------------------------
+
+  /** Stufe 1 bestanden: Prüfung protokollieren und Freigabe bei den Rolleninhabern anfordern. */
+  private async _forwardToApproval(approval: IQmsApproval, me: IQmsCurrentUser, comment: string): Promise<IQmsWorkflowResult> {
+    const roleId: number | undefined = await this._roleIdOf(approval);
+    const excluded: number[] = [me.id, approval.requester ? approval.requester.id : -1];
+    const approvers: IQmsPerson[] = (await this.approversForRole(roleId)).filter(p => excluded.indexOf(p.id) < 0);
+    if (approvers.length === 0) {
+      throw new Error(t('Keine Genehmigenden für die Freigabe gefunden: Die verantwortliche Rolle braucht einen Rolleninhaber, der weder eingereicht noch geprüft hat.'));
+    }
+    const now: Date = new Date();
+    await this._list('approvals').items.getById(approval.id).update({
+      QmsApprovalStatus: 'Genehmigt',
+      QmsApprovalDecidedById: me.id,
+      QmsApprovalDecidedOn: now.toISOString(),
+      QmsApprovalComment: comment || null
+    });
+    await this._addApproval({
+      Title: approval.title,
+      QmsApprovalTarget: approval.target,
+      QmsApprovalItemId: approval.itemId,
+      QmsApprovalItemUrl: approval.itemUrl || '',
+      QmsApprovalVersion: approval.version || '',
+      QmsApprovalStatus: 'Ausstehend',
+      QmsApprovalRequesterId: approval.requester ? approval.requester.id : me.id,
+      QmsApprovalApproversId: approvers.map(a => a.id),
+      QmsApprovalRequestComment: `${t('Geprüft von {0}').replace('{0}', me.title)}${comment ? `: ${comment}` : ''}`
+    }, 'Freigabe');
+    this._svc.invalidate('approvals');
+    const mailSent: boolean = await this._svc.sendMail(
+      approvers.map(a => a.email || ''),
+      `${t('Freigabe angefordert')}: ${approval.title}`,
+      mailHtml(t('{0} hat «{1}» geprüft und bittet um Freigabe.').replace('{0}', me.title).replace('{1}', approval.title), comment,
+        approval.itemUrl ? [[t('Öffnen'), approval.itemUrl]] : []));
+    return { mailSent };
+  }
+
+  private async _roleIdOf(approval: IQmsApproval): Promise<number | undefined> {
+    if (approval.target === 'Dokument') {
+      const item: { QmsDocRoleId?: number } = await this._list('documents').items.getById(approval.itemId).select('QmsDocRoleId')();
+      return item.QmsDocRoleId || undefined;
+    }
+    const item: { QmsRoleId?: number } = await this._list('processes').items.getById(approval.itemId).select('QmsRoleId')();
+    return item.QmsRoleId || undefined;
+  }
+
+  /** Antrag erfassen – mit Stufe, bei älteren Installationen ohne Spalte «Stufe». */
+  private async _addApproval(values: Record<string, unknown>, stage: string): Promise<void> {
+    try {
+      await this._list('approvals').items.add({ ...values, QmsApprovalStage: stage });
+    } catch {
+      await this._list('approvals').items.add(values);
+    }
+  }
+
+  /** Eindeutige Dokumentnummer nach Muster vergeben (ohne neue Version). */
+  private async _assignDocNumber(subject: IQmsApprovalSubject, settings: IQmsSettings): Promise<string | undefined> {
+    try {
+      const landscape: IQmsLandscape = await this._svc.getLandscape();
+      const process: IQmsProcess | undefined = landscape.processes.filter(p => p.id === subject.processId)[0];
+      const pid: string = process ? (process.key || `P${process.id}`) : 'QMS';
+      const { prefix, suffix } = docNumberParts(settings.docNumberPattern, pid, subject.docType);
+      const docs: IQmsDocument[] = await this._svc.getAllDocuments(true);
+      const number: string = nextDocNumber(docs.map(d => d.docNumber), prefix, suffix);
+      const item = await this._svc.sp.web.getFileByServerRelativePath(subject.fileUrl!).getItem();
+      await item.validateUpdateListItem([{ FieldName: 'QmsDocNumber', FieldValue: number }], true);
+      return number;
+    } catch {
+      return undefined; // Spalte fehlt (ältere Einrichtung) – ohne Nummer weiter
+    }
+  }
 
   private _list(key: Parameters<QmsService['listUrl']>[0]): IList {
     return this._svc.sp.web.getList(this._svc.listUrl(key));
@@ -291,5 +386,5 @@ function mailHtml(lead: string, comment: string | undefined, links: [string, str
     `<p>${escapeHtml(lead)}</p>` +
     (comment ? `<blockquote style="margin:12px 0;padding:8px 12px;border-left:3px solid #c7d2fe;color:#374151">${escapeHtml(comment)}</blockquote>` : '') +
     links.map(([label, url]) => `<p><a href="${escapeHtml(url)}">${escapeHtml(label)}</a></p>`).join('') +
-    `<p style="color:#6b7280;font-size:12px">Automatische Nachricht des QMS.</p></div>`;
+    `<p style="color:#6b7280;font-size:12px">${t('Automatische Nachricht des QMS.')}</p></div>`;
 }

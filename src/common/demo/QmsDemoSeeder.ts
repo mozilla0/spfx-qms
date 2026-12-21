@@ -4,7 +4,8 @@ import { QmsService } from '../QmsService';
 import { IQmsCategory } from '../models';
 import type { QmsLogger } from '../QmsProvisioner';
 import { DEMO_GROUPS, DEMO_PROCESSES, DEMO_ROLES, DemoDocStatus } from './demoData';
-import { DEMO_ACTIONS, DEMO_ASSETS, DEMO_AUDITS, DEMO_INCIDENTS, DEMO_LEGAL, DEMO_RISKS, DEMO_SOA, DEMO_SUPPLIERS, DEMO_TRAININGS } from './demoIsms';
+import { DEMO_ACTIONS, DEMO_ASSETS, DEMO_AUDITS, DEMO_CHANCES, DEMO_INCIDENTS, DEMO_KPIS, DEMO_LEGAL, DEMO_RISKS, DEMO_SOA, DEMO_SUPPLIERS, DEMO_TRAININGS } from './demoIsms';
+import { DOCTYPE_SHORT } from '../settings';
 import { QmsListKey } from '../qmsSchema';
 import { buildBpmnSvg } from './bpmnBuilder';
 import { buildDemoFile } from './demoDocuments';
@@ -105,7 +106,12 @@ export class QmsDemoSeeder {
           QmsNormReference: p.norm || null,
           QmsReviewInterval: 12,
           QmsApprovedById: p.status === 'Freigegeben' ? me.Id : null,
-          QmsApprovedOn: p.status === 'Freigegeben' ? monthsFromNow(-2) : null
+          QmsApprovedOn: p.status === 'Freigegeben' ? monthsFromNow(-2) : null,
+          QmsResources: p.resources || null,
+          QmsSipocSuppliers: p.suppliers || null,
+          QmsSipocCustomers: p.customers || null,
+          QmsConsultedRolesId: (p.consulted || []).map(r => roleIds[r]).filter(Boolean),
+          QmsInformedRolesId: (p.informed || []).map(r => roleIds[r]).filter(Boolean)
         });
         processIds[p.title] = item.Id;
         manifest.processes.push(item.Id);
@@ -117,6 +123,12 @@ export class QmsDemoSeeder {
       let diagrams: number = 0;
       let documents: number = 0;
       const docIds: Record<string, number> = {};
+      const numbers: Record<string, number> = {};
+      const docNumber = (key: string, type: string): string => {
+        const prefix: string = `${key}-${DOCTYPE_SHORT[type] || 'DOK'}-`;
+        numbers[prefix] = (numbers[prefix] || 0) + 1;
+        return `${prefix}${('00' + numbers[prefix]).slice(-3)}`;
+      };
       for (const p of DEMO_PROCESSES) {
         const meta: Record<string, unknown> = {
           QmsDocProcessId: processIds[p.title],
@@ -127,13 +139,14 @@ export class QmsDemoSeeder {
         };
         if (p.diagram) {
           const name: string = `${p.title.replace(/[\\/:*?"<>|#%]/g, '').replace(/\s+/g, '-')}.svg`;
-          const up = await this._upload(libUrl, name, buildBpmnSvg(p.diagram), { ...meta, QmsDocType: 'Diagramm' }, 'approved');
+          const up = await this._upload(libUrl, name, buildBpmnSvg(p.diagram), { ...meta, QmsDocType: 'Diagramm', QmsDocNumber: docNumber(p.key, 'Diagramm') }, 'approved');
           manifest.files.push(up.url);
           diagrams++;
         }
         for (const doc of p.documents || []) {
           const file = buildDemoFile(p, doc);
-          const up = await this._upload(libUrl, file.fileName, file.content, { ...meta, QmsDocType: doc.type, QmsRequiresAck: !!doc.ack }, doc.status);
+          const up = await this._upload(libUrl, file.fileName, file.content, { ...meta, QmsDocType: doc.type, QmsRequiresAck: !!doc.ack,
+            QmsDocNumber: doc.status === 'draft' ? null : docNumber(p.key, doc.type), QmsDocNorm: doc.norm || null }, doc.status);
           manifest.files.push(up.url);
           docIds[doc.name] = up.id;
           documents++;
@@ -213,7 +226,7 @@ export class QmsDemoSeeder {
     };
 
     // Register und Workflow-Einträge (abhängige zuerst)
-    const order: string[] = ['acks', 'approvals', 'actions', 'risks', 'audits', 'reviews', 'assets', 'suppliers', 'incidents', 'legal', 'trainings'];
+    const order: string[] = ['acks', 'approvals', 'actions', 'kpis', 'risks', 'audits', 'reviews', 'assets', 'suppliers', 'incidents', 'legal', 'trainings'];
     for (const key of order) {
       const ids: number[] = (manifest.items || {})[key] || [];
       const target: IList = sp.web.getList(this._svc.listUrl(key as QmsListKey));
@@ -284,15 +297,22 @@ export class QmsDemoSeeder {
       track('assets', item.Id);
     }
     const riskIds: Record<string, number> = {};
-    for (const r of DEMO_RISKS) {
+    for (const r of DEMO_RISKS.concat(DEMO_CHANCES)) {
       const item: { Id: number } = await list('risks').items.add({
-        Title: r.title, QmsRiskAssetId: r.asset ? assetIds[r.asset] : null, QmsRiskProcessId: r.process ? processIds[r.process] || null : null,
+        Title: r.title, QmsRiskType: r.type || 'Risiko', QmsRiskAssetId: r.asset ? assetIds[r.asset] : null, QmsRiskProcessId: r.process ? processIds[r.process] || null : null,
         QmsRiskThreat: r.threat, QmsLikelihood: r.l, QmsImpact: r.i, QmsTreatment: r.treatment, QmsControls: r.controls,
         QmsResidualLikelihood: r.rl ?? null, QmsResidualImpact: r.ri ?? null, QmsRegisterStatus: r.status,
         QmsNextReview: day(r.reviewDays), QmsOwnerId: owner(r.me)
       });
       riskIds[r.title] = item.Id;
       track('risks', item.Id);
+    }
+    for (const k of DEMO_KPIS) {
+      track('kpis', (await list('kpis').items.add({
+        Title: k.title, QmsKpiProcessId: processIds[k.process] || null, QmsKpiTarget: k.target, QmsKpiActual: k.actual ?? null,
+        QmsKpiUnit: k.unit, QmsKpiDirection: k.lower ? 'Tiefer ist besser' : 'Höher ist besser', QmsKpiFrequency: k.frequency,
+        QmsKpiMeasuredOn: k.measuredDays !== undefined ? day(k.measuredDays) : null, QmsOwnerId: owner(k.me), QmsKpiNote: k.note || null
+      })).Id);
     }
     const auditIds: Record<string, number> = {};
     for (const a of DEMO_AUDITS) {
@@ -362,7 +382,7 @@ export class QmsDemoSeeder {
         manifest.soa!.push(row.Id);
       }
     }
-    log(`ISMS-Register befüllt: ${DEMO_ASSETS.length} Informationswerte, ${DEMO_RISKS.length} Risiken, ${DEMO_ACTIONS.length} Massnahmen, ` +
+    log(`ISMS-Register befüllt: ${DEMO_ASSETS.length} Informationswerte, ${DEMO_RISKS.length} Risiken, ${DEMO_CHANCES.length} Chancen, ${DEMO_KPIS.length} Kennzahlen, ${DEMO_ACTIONS.length} Massnahmen, ` +
       `${DEMO_AUDITS.length} Audits, 2 Reviews, ${DEMO_SUPPLIERS.length} Lieferanten, ${DEMO_INCIDENTS.length} Vorfälle, ` +
       `${DEMO_LEGAL.length} Anforderungen, ${DEMO_TRAININGS.length} Schulungen; SoA-Umsetzung für ${manifest.soa!.length} Massnahmen gesetzt.`, 'success');
   }

@@ -14,6 +14,8 @@ Lesebestätigungen und die ISMS-Register. Alle Webparts lesen direkt über die L
 | **ISMS-Register** – Risikomatrix brutto/netto, SoA, Audits | **Cockpit** – Kennzahlen, Fälligkeiten, offene Freigaben |
 | ![Meine Aufgaben](docs/images/meine-aufgaben.png) | ![Dunkelmodus](docs/images/dunkelmodus.png) |
 | **Meine Aufgaben** – Freigaben, Lesebestätigungen, Termine | **Dunkelmodus** – passt sich dem Theme der Site an |
+| ![Turtle-Diagramm des Prozesses](docs/images/turtle.png) | ![Normabdeckung ISO 9001](docs/images/berichte.png) |
+| **Prozessmodell** – Turtle, SIPOC, Kennzahlen mit Soll-Ist | **Berichte** – Normabdeckung, Management-Review, Audit, RACI |
 
 <sub>Screenshots mit Demodaten einer fiktiven Musterfirma.</sub>
 
@@ -30,13 +32,14 @@ Lesebestätigungen und die ISMS-Register. Alle Webparts lesen direkt über die L
 | Webpart | Zweck |
 |---|---|
 | **QMS Prozesslandkarte** | Bänder je Prozesskategorie (Führung / Kern als Wertschöpfungskette / Unterstützung), Prozessgruppen als Chevrons, Detailbereich mit Prozessen, Suche, Kundenrahmen. `?group=<ID>` wählt eine Gruppe vor. |
-| **QMS Prozess-Informationen** | Kopf der Prozessseite: Status, Version, Brotkrumen, Eigner, Rolle inkl. Rolleninhaber, Gültigkeit, Überprüfung (überfällig-Hinweis), Normbezug, Input → Prozess → Output, Kennzahlen. |
+| **QMS Prozess-Informationen** | Kopf der Prozessseite: Status, Version, Brotkrumen, Eigner, Rolle inkl. Rolleninhaber, Gültigkeit, Überprüfung (überfällig-Hinweis), Normbezug, Prozessmodell als Input/Output, **Turtle** (Womit? Mit wem? Wie? Wie viel?) oder **SIPOC**, Kennzahlen mit Soll-Ist, Chancen und Risiken des Prozesses. «Bearbeiten» öffnet das QMS-Formular. |
 | **QMS Prozessdiagramm (BPMN)** | Lädt das SVG des Prozesses, entfernt aktive Inhalte, Zoom/Verschieben/Vollbild/Tastatur. Aktivitäten, deren Beschriftung einem Prozess entspricht, werden **automatisch klickbar** (auch mehrzeilig, z. B. «Kreditkarten- / buchungen erfassen»). Mehrere Diagramme → Tabs. |
 | **QMS Sub-Prozesse** | Unterprozesse über «Übergeordneter Prozess», nummeriert nach Reihenfolge. |
 | **QMS Prozessdokumente** | Dokumente des Prozesses (Office, PDF, Markdown u. a.), gruppiert nach Dokumenttyp, mit Freigabestatus, Ausgecheckt-Hinweis, überfälliger Prüfung, Lesebestätigung und Freigabe-Workflow je Dokument. |
 | **QMS Cockpit** | Kennzahlen (überfällig, offene Freigaben und Massnahmen, Umsetzung SoA, hohe Risiken, Vorfälle, Lesebestätigungsquote, nächstes Audit), fällige Termine und offene Freigaben. |
 | **QMS Meine Aufgaben** | Persönlich: Freigaben entscheiden, Pflichtdokumente bestätigen, fällige Termine, eigene Anträge zurückziehen. |
 | **QMS Register** | ISMS-Register mit Reitern oder fest auf ein Register: Erfassen und Bearbeiten im QMS-Formular (Dialog, Personensuche, Skala 1–5 mit Live-Risikowert), Suche, Statusfilter, Sortierung, CSV-Export, Risikomatrix 5×5 (Brutto/Netto), SoA-Umsetzungsgrad je Thema, Lesebestätigungs-Report. `?register=risks&filter=overdue` wählt vor. |
+| **QMS Berichte** | Normabdeckung ISO 9001 / ISO 27001 je Kapitel (Nachweise aus Normbezug und Registern), Management-Review-Bericht nach Kap. 9.3 mit Platzhaltern für manuelle Teile, Auditbericht je Audit mit verknüpften Massnahmen, RACI-Matrix. Alles druckbar bzw. als PDF speicherbar. `?report=review` wählt vor. |
 | **QMS Einrichtung** | Prüft und erstellt Listen, Spalten, Term Set, SoA-Grunddaten, Seiten und Navigation (idempotent), Farbschema, Demodaten, Erinnerungen. |
 
 Alle Webparts nutzen dasselbe Design-System (`src/common/ui`): Farben aus dem Site-Theme, gleiche Karten, Chips,
@@ -115,6 +118,13 @@ Seitenabschnitt, ohne eigene Karte – sinnvoll für Seiten mit nur einem QMS-We
   Freigabe, Versionen und Lesebestätigung funktionieren wie bei Office-Dateien.
 - **Lesebestätigung:** Dokumente mit «Lesebestätigung erforderlich» erscheinen bei allen Mitgliedern unter
   «Zu lesen». Die Bestätigung gilt pro Hauptversion; nach einer neuen Freigabe ist sie erneut fällig.
+- **Zweistufige Freigabe (optional):** In «QMS Einrichtung → Freigabe und Dokumentenlenkung» umstellbar. Zuerst prüft
+  der Prozesseigner bzw. die dokumentverantwortliche Person (Stufe «Prüfung»), danach geben die Rolleninhaber frei.
+  Wer eingereicht oder geprüft hat, kann nicht freigeben. Beide Stufen stehen im Freigabeprotokoll.
+- **Dokumentnummern:** werden beim Einreichen automatisch vergeben, Muster `{PID}-{TYP}-{NR}` (z. B. `AUFTRAG-AA-007`),
+  einstellbar in der Einrichtung. Die Spalte «Dokumentnummer» steht auch in Word als Dokumenteigenschaft zur Verfügung.
+- **Wasserzeichen:** Nicht freigegebene Fassungen erscheinen in der Vorschau mit «Entwurf», «In Prüfung» oder
+  «Abgelehnt». «Link kopieren» liefert einen stabilen Link – Leser sehen dort immer die gültige Hauptversion.
 - **Mails:** über Microsoft Graph `Mail.Send` im Namen der angemeldeten Person. Ist die Berechtigung nicht genehmigt,
   funktioniert der Workflow trotzdem, nur ohne Mail.
 
@@ -166,7 +176,13 @@ Interne Spaltennamen sind mit `Qms` präfixiert und haben fixe IDs – keine Kol
   Verantwortlich, nächste Überprüfung, Intervall, Lesebestätigung erforderlich; Haupt-/Nebenversionen und
   Inhaltsgenehmigung aktiv. Prozess, Dokumenttyp und Rolle sind Pflichtfelder – ein Dokument ohne sie
   erscheint auf keiner Prozessseite. «Einrichten» setzt das auch bei bestehenden Installationen.
-- **QMS Freigaben**, **QMS Lesebestätigungen** und die ISMS-Register (siehe oben); alle Listen versioniert
+- **QMS Prozesse** zusätzlich: Ressourcen (Turtle), Lieferanten und Kunden (SIPOC), mitwirkende und zu informierende
+  Rollen (RACI); **QMS Prozessdokumente** zusätzlich: Dokumentnummer, Normbezug
+- **QMS Kennzahlen** (`Lists/QmsKennzahlen`): Prozess, Zielwert, Istwert, Einheit, Zielrichtung, Erhebung, Gemessen am,
+  Verantwortlich. Status «Erreicht», «Knapp verfehlt» (≤ 10 %) oder «Verfehlt»; die nächste Messung erscheint als Termin.
+- **QMS Risiken** zusätzlich: Art (Risiko/Chance) und Prozess – so zeigt jede Prozessseite ihre Chancen und Risiken
+- **QMS Freigaben** (mit Stufe Prüfung/Freigabe), **QMS Lesebestätigungen** und die ISMS-Register; alle Listen versioniert
+- **Einstellungen** in `SiteAssets/qms-settings.json` (Freigabestufen, Dokumentnummern, Wasserzeichen)
 
 ## Build & Deployment
 
@@ -206,6 +222,31 @@ App-Registrierung (Application): SharePoint `Sites.Selected` (Lesen auf der QMS-
 am besten per Exchange-Zugriffsrichtlinie auf das Absenderpostfach beschränkt. Ohne `-WhatIf` täglich per
 Azure Automation, Cron oder Aufgabenplanung ausführen.
 
+## Microsoft Teams
+
+- **Registerkarte im Kanal:** Alle Webparts unterstützen Teams-Registerkarten. Im App-Katalog die App auswählen und
+  «Mit Teams synchronisieren», danach in Teams im Kanal «+» → «QMS …». In der Registerkarte die QMS-Site-URL setzen.
+- **Persönliche App** mit Prozesslandkarte, Cockpit, Register und Berichten:
+
+```powershell
+./scripts/New-QmsTeamsApp.ps1 -SiteUrl https://<tenant>.sharepoint.com/sites/qms -OutputPath ./qms-teams.zip
+```
+
+  Das ZIP im Teams Admin Center unter «Teams-Apps → Apps verwalten → Hochladen» bereitstellen oder mit `-Publish`
+  direkt über Microsoft Graph laden (`AppCatalog.ReadWrite.All`). Die Seiten laden über die SharePoint-Anmeldung
+  für Teams, es braucht keine eigene App-Registrierung.
+
+## Sprachen
+
+Oberfläche, Spalten- und Auswahlbeschriftungen, Register, Berichte, Mails und Webpart-Titel gibt es in **Deutsch,
+Englisch, Französisch und Italienisch**. Die Sprache folgt der Sprache der SharePoint-Seite. Gespeichert wird
+immer der deutsche Wert (Auswahlwerte, Spaltennamen), damit Daten sprachunabhängig bleiben; eigene Inhalte
+(Prozessnamen, Beschreibungen) werden nicht übersetzt. Das Protokoll der Einrichtung ist deutsch.
+
+Übersetzungen pflegen: `i18n/en.json`, `i18n/fr.json`, `i18n/it.json` (deutscher Text → Übersetzung), danach
+`npm run i18n` – das erzeugt die SPFx-Sprachdateien, die Wörterbücher und die Manifest-Titel. `node tools/i18n.mjs --check`
+meldet fehlende Übersetzungen.
+
 ## Demodaten
 
 Fiktive Musterfirma (Handel/Produktion), definiert in `src/common/demo/demoData.ts`:
@@ -218,6 +259,8 @@ Fiktive Musterfirma (Handel/Produktion), definiert in `src/common/demo/demoData.
   Kundenauftrag abwickeln, Reklamation bearbeiten, Interne Audits durchführen, Neue Mitarbeitende einführen, Offerte erstellen
 - 25 Dokumente (PDF, CSV und Markdown) mit gemischtem Freigabestatus, vier davon mit Lesebestätigungspflicht
 - Freigabeverlauf, zwei offene Freigaben zum Ausprobieren, eine Lesebestätigung
+- 8 Kennzahlen mit Soll-Ist (erreicht, knapp verfehlt, verfehlt, ohne Messwert), 2 Chancen, Turtle/SIPOC- und
+  RACI-Angaben für «Kundenauftrag abwickeln» und «Reklamation bearbeiten», Dokumentnummern und Normbezüge
 - ISMS: 8 Informationswerte, 10 Risiken, 8 Massnahmen, 4 Audits, 2 Management-Reviews, 6 Lieferanten,
   4 Sicherheitsvorfälle, 6 rechtliche Anforderungen, 4 Schulungen; Umsetzungsstand für 67 SoA-Massnahmen
   (Termine relativ zum Anlagedatum, teils überfällig)

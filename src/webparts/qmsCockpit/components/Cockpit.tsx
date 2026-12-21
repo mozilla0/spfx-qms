@@ -2,6 +2,8 @@ import * as React from 'react';
 import { QmsService, RawItem, toDate } from '../../../common/QmsService';
 import { ackStatistics, IQmsTaskData, loadTaskData } from '../../../common/qmsTasks';
 import { riskScore } from '../../../common/registers';
+import { kpiState } from '../../../common/kpis';
+import { t } from '../../../common/i18n';
 import { withParam } from '../../../common/links';
 import { cx, formatDate, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, QmsTone, useAsync } from '../../../common/ui/components';
 import { QmsIcon, QmsIconName } from '../../../common/ui/QmsIcon';
@@ -59,7 +61,9 @@ export const Cockpit: React.FC<ICockpitProps> = props => {
   const ack = ackStatistics(d);
   const nextAudit = reg('audits').filter(r => { const t = toDate(r.QmsAuditDate); return !!t && t.getTime() >= now - 86400000; })
     .sort((a, b) => (toDate(a.QmsAuditDate)!.getTime() - toDate(b.QmsAuditDate)!.getTime()))[0];
-  const pct = (n: number, t: number): number => (t > 0 ? Math.round((n / t) * 100) : 0);
+  const pct = (n: number, total: number): number => (total > 0 ? Math.round((n / total) * 100) : 0);
+  const kpis = reg('kpis').filter(r => kpiState(r) !== 'Kein Messwert');
+  const kpisMet: number = kpis.filter(r => kpiState(r) === 'Erreicht').length;
 
   const tiles: ITile[] = [
     { label: strings.CockpitOverdue, value: String(overdue.length), sub: strings.CockpitSoon.replace('{0}', String(d.due.length - overdue.length)),
@@ -68,6 +72,9 @@ export const Cockpit: React.FC<ICockpitProps> = props => {
       tone: pending.length > 0 ? 'warning' : 'success', icon: 'shield', href: link('approvals', 'open') },
     { label: strings.CockpitActions, value: String(openActions.length), sub: strings.CockpitLate.replace('{0}', String(lateActions.length)),
       tone: lateActions.length > 0 ? 'danger' : openActions.length > 0 ? 'warning' : 'success', icon: 'check', href: link('actions', 'open') },
+    { label: t('Kennzahlen'), value: kpis.length ? `${kpisMet} / ${kpis.length}` : '–', sub: t('Ziele erreicht'),
+      tone: kpis.length === 0 ? 'primary' : kpisMet === kpis.length ? 'success' : kpis.some(r => kpiState(r) === 'Verfehlt') ? 'danger' : 'warning',
+      icon: 'chart', href: link('kpis') },
     { label: strings.CockpitSoa, value: `${pct(soaDone, soa.length)} %`, sub: strings.CockpitSoaSub.replace('{0}', String(soaDone)).replace('{1}', String(soa.length)),
       tone: pct(soaDone, soa.length) >= 80 ? 'success' : 'primary', icon: 'shield', href: link('soa') },
     { label: strings.CockpitRisks, value: String(highRisks.length), sub: strings.CockpitRisksSub,
@@ -132,7 +139,7 @@ export const Cockpit: React.FC<ICockpitProps> = props => {
                     <span className={styles.itemMain}>
                       <span className={styles.itemTitle}>{a.title}</span>
                       <span className={styles.itemMeta}>
-                        {[a.target, a.version && `v${a.version}`, a.requester && a.requester.title, `→ ${a.approvers.map(p => p.title).join(', ')}`].filter(Boolean).join(' · ')}
+                        {[t(a.target), a.stage === 'Prüfung' ? t('Prüfung') : undefined, a.version && `v${a.version}`, a.requester && a.requester.title, `→ ${a.approvers.map(p => p.title).join(', ')}`].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     <span className={styles.itemEnd}><QmsChip tone={APPROVAL_TONES[a.status]}>{formatDate(a.created)}</QmsChip></span>

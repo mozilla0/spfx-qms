@@ -18,6 +18,7 @@ import {
   QmsListKey
 } from './qmsSchema';
 import { QMS_WEBPART_IDS } from './webpartIds';
+import { t } from './i18n';
 import { demoManifestUrl } from './demo/demoManifest';
 import { SOA_CONTROLS } from './soaControls';
 import '@pnp/sp/batching';
@@ -202,8 +203,21 @@ export class QmsProvisioner {
       await page.save(true);
       log('Seite «Register.aspx» (alle ISMS-Register) erstellt und veröffentlicht.', 'success');
     }
+    const reportsPageAbs: string = `${this._svc.webAbsoluteUrl}/SitePages/Berichte.aspx`;
+    if (await exists('Berichte.aspx')) {
+      log(t('Seite «Berichte.aspx» existiert bereits – unverändert.'), 'warning');
+    } else {
+      try {
+        const page: IClientsidePage = await CreateClientsidePage(sp.web, 'Berichte', t('Berichte'), 'Home');
+        page.addSection().addControl(part(QMS_WEBPART_IDS.reports, { title: t('QMS Berichte'), processPageUrl: processPageAbs }));
+        await page.save(true);
+        log(t('Seite «Berichte.aspx» (Normabdeckung, Management-Review, Audit, RACI) erstellt und veröffentlicht.'), 'success');
+      } catch (e) {
+        log(`${t('Seite «Berichte.aspx» konnte nicht erstellt werden')}: ${(e as Error).message}`, 'warning');
+      }
+    }
     await this._ensureNavigation([
-      ['Prozesslandkarte', mapPageAbs], ['Cockpit', cockpitPageAbs], ['Register', registerPageAbs]
+      [t('Prozesslandkarte'), mapPageAbs], [t('Cockpit'), cockpitPageAbs], [t('Register'), registerPageAbs], [t('Berichte'), reportsPageAbs]
     ], log);
     return mapPageAbs;
   }

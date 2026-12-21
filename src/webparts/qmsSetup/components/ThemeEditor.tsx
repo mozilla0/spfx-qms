@@ -7,6 +7,7 @@ import {
 import { cx, errorMessage, qmsStyles as qms, QmsButton, QmsChip, useAsync } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './QmsSetup.module.scss';
+import { t } from '../../../common/i18n';
 import * as strings from 'QmsStrings';
 
 type Mode = 'site' | 'custom';
@@ -56,13 +57,13 @@ const ThemePreview: React.FC<{ tokens: QmsThemeTokens; dark?: boolean; label: st
           <span className={styles.previewChevron}>Logistik</span>
         </div>
         <div className={styles.previewRow}>
-          <QmsChip tone="success" dot>Freigegeben</QmsChip>
-          <QmsChip tone="primary">Kernprozesse</QmsChip>
+          <QmsChip tone="success" dot>{t('Freigegeben')}</QmsChip>
+          <QmsChip tone="primary">{t('Kernprozesse')}</QmsChip>
           <a href="#" onClick={e => e.preventDefault()}>Link</a>
         </div>
         <div className={styles.previewRow}>
-          <QmsButton variant="primary" icon="check">Primär</QmsButton>
-          <QmsButton icon="edit">Sekundär</QmsButton>
+          <QmsButton variant="primary" icon="check">{t('Primär')}</QmsButton>
+          <QmsButton icon="edit">{t('Sekundär')}</QmsButton>
         </div>
         <div className={styles.previewFlow}>Input → Prozess → Output</div>
       </div>

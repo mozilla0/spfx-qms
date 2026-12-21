@@ -6,6 +6,7 @@ import { QmsIcon } from '../../../common/ui/QmsIcon';
 import { QmsNoProcess } from '../../../common/ui/QmsNoProcess';
 import { useProcess } from '../../../common/useProcess';
 import { processUrl } from '../../../common/links';
+import { t } from '../../../common/i18n';
 import * as strings from 'QmsStrings';
 
 export interface ISubProcessesProps {
@@ -53,7 +54,7 @@ export const SubProcesses: React.FC<ISubProcessesProps> = props => {
                 </span>
                 <span className={styles.rowEnd}>
                   {nested > 0 && <QmsChip>{strings.MapSubCount.replace('{0}', String(nested))}</QmsChip>}
-                  {child.status && <QmsChip tone={statusTone(child.status)} dot>{child.status}</QmsChip>}
+                  {child.status && <QmsChip tone={statusTone(child.status)} dot>{t(child.status)}</QmsChip>}
                   <QmsIcon name="chevronRight" size={16} />
                 </span>
               </a>

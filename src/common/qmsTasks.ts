@@ -3,6 +3,8 @@ import { IQmsAck, IQmsApproval, IQmsCurrentUser, IQmsDocument, IQmsDueItem, IQms
 import { getRegister, IRegisterDef, registerQuery } from './registers';
 import { majorVersion } from './QmsWorkflow';
 import { processUrl } from './links';
+import { kpiNextDue } from './kpis';
+import { t } from './i18n';
 
 /** Gesammelte Aufgaben und Fälligkeiten (für «Meine Aufgaben» und das Cockpit). */
 export interface IQmsTaskData {
@@ -27,7 +29,7 @@ export interface IQmsTaskOptions {
 }
 
 /** Register, deren Termine in Aufgaben und Cockpit einfliessen. */
-const DUE_REGISTERS: string[] = ['risks', 'actions', 'audits', 'reviews', 'suppliers', 'legal', 'trainings', 'incidents', 'soa', 'assets'];
+const DUE_REGISTERS: string[] = ['kpis', 'risks', 'actions', 'audits', 'reviews', 'suppliers', 'legal', 'trainings', 'incidents', 'soa', 'assets'];
 
 async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
   try {
@@ -78,14 +80,14 @@ export async function loadTaskData(svc: QmsService, options: IQmsTaskOptions, fo
   // Prozesse: Prozesseigner bzw. Inhaber der Rolle
   (landscape as IQmsLandscape).processes.filter(p => p.status !== 'Archiviert').forEach(p => {
     const owners: IQmsPerson[] = p.owner ? [p.owner] : roleOwners(p.role && p.role.id);
-    pushDue({ kind: 'review', list: 'Prozess', title: p.title, url: processUrl(options.processPageUrl, p.id), due: p.nextReview,
+    pushDue({ kind: 'review', list: t('Prozess'), title: p.title, url: processUrl(options.processPageUrl, p.id), due: p.nextReview,
       owner: owners[0], meta: p.group ? p.group.title : undefined }, owners);
   });
 
   // Dokumente: Dokumentverantwortliche bzw. Rolleninhaber
   documents.forEach(d => {
     const owners: IQmsPerson[] = d.owner ? [d.owner] : roleOwners(d.role && d.role.id);
-    pushDue({ kind: 'review', list: 'Dokument', title: d.title || d.name, url: d.serverRelativeUrl, due: d.nextReview,
+    pushDue({ kind: 'review', list: t('Dokument'), title: d.title || d.name, url: d.serverRelativeUrl, due: d.nextReview,
       owner: owners[0], meta: d.process ? d.process.title : undefined }, owners);
   });
 
@@ -103,7 +105,7 @@ export async function loadTaskData(svc: QmsService, options: IQmsTaskOptions, fo
       const owner: IQmsPerson | undefined = def.ownerField ? toPerson(row[def.ownerField]) : undefined;
       pushDue({
         kind: key === 'actions' ? 'action' : 'review',
-        list: def.title,
+        list: t(def.title),
         title: row.Title,
         url: svc.displayFormUrl(def.key, row.Id),
         due: toDate(row[def.dueField!]),
@@ -111,6 +113,12 @@ export async function loadTaskData(svc: QmsService, options: IQmsTaskOptions, fo
         meta: status
       }, [owner]);
     });
+  });
+  // Kennzahlen: nächste Messung gemäss Erhebungsrhythmus
+  (registers.kpis || []).forEach(row => {
+    const owner: IQmsPerson | undefined = toPerson(row.QmsOwner);
+    pushDue({ kind: 'review', list: t('Kennzahl'), title: row.Title, url: svc.displayFormUrl('kpis', row.Id), due: kpiNextDue(row),
+      owner, meta: t('Messung fällig') }, [owner]);
   });
   due.sort((a, b) => (a.due ? a.due.getTime() : 0) - (b.due ? b.due.getTime() : 0));
 

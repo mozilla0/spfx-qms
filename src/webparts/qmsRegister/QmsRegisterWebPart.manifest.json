@@ -6,15 +6,37 @@
   "version": "*",
   "manifestVersion": 2,
   "requiresCustomScript": false,
-  "supportedHosts": ["SharePointWebPart", "SharePointFullPage", "TeamsTab"],
+  "supportedHosts": [
+    "SharePointWebPart",
+    "SharePointFullPage",
+    "TeamsTab"
+  ],
   "supportsThemeVariants": true,
   "supportsFullBleed": true,
-  "preconfiguredEntries": [{
-    "groupId": "246ba944-4fa8-4b39-95e9-de671dcea279",
-    "group": { "default": "QMS" },
-    "title": { "default": "QMS Register" },
-    "description": { "default": "ISMS-Register (Risiken, Anwendbarkeit, Massnahmen, Audits, Lieferanten, Vorfälle …) mit Filtern, Risikomatrix und Export." },
-    "officeFabricIconFontName": "Table",
-    "properties": { "register": "all" }
-  }]
+  "preconfiguredEntries": [
+    {
+      "groupId": "246ba944-4fa8-4b39-95e9-de671dcea279",
+      "group": {
+        "default": "QMS"
+      },
+      "title": {
+        "default": "QMS Register",
+        "de-de": "QMS Register",
+        "en-us": "QMS Registers",
+        "fr-fr": "QMS Registres",
+        "it-it": "QMS Registri"
+      },
+      "description": {
+        "default": "ISMS-Register (Risiken, Anwendbarkeit, Massnahmen, Audits, Lieferanten, Vorfälle …) mit Filtern, Risikomatrix und Export.",
+        "de-de": "ISMS-Register (Risiken, Anwendbarkeit, Massnahmen, Audits, Lieferanten, Vorfälle …) mit Filtern, Risikomatrix und Export.",
+        "en-us": "ISMS registers (risks, applicability, actions, audits, suppliers, incidents …) with filters, risk matrix and export.",
+        "fr-fr": "Registres SMSI (risques, applicabilité, mesures, audits, fournisseurs, incidents …) avec filtres, matrice des risques et export.",
+        "it-it": "Registri SGSI (rischi, applicabilità, misure, audit, fornitori, incidenti …) con filtri, matrice dei rischi ed esportazione."
+      },
+      "officeFabricIconFontName": "Table",
+      "properties": {
+        "register": "all"
+      }
+    }
+  ]
 }

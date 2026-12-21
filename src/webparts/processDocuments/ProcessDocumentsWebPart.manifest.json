@@ -6,14 +6,38 @@
   "version": "*",
   "manifestVersion": 2,
   "requiresCustomScript": false,
-  "supportedHosts": ["SharePointWebPart", "SharePointFullPage", "TeamsTab"],
+  "supportedHosts": [
+    "SharePointWebPart",
+    "SharePointFullPage",
+    "TeamsTab"
+  ],
   "supportsThemeVariants": true,
-  "preconfiguredEntries": [{
-    "groupId": "246ba944-4fa8-4b39-95e9-de671dcea279",
-    "group": { "default": "QMS" },
-    "title": { "default": "QMS Prozessdokumente" },
-    "description": { "default": "Dokumente des aktuellen Prozesses aus der Bibliothek – ohne Suchindex, mit Freigabestatus." },
-    "officeFabricIconFontName": "DocumentSet",
-    "properties": { "title": "Prozessdokumente", "hideDiagrams": true, "groupByType": true }
-  }]
+  "preconfiguredEntries": [
+    {
+      "groupId": "246ba944-4fa8-4b39-95e9-de671dcea279",
+      "group": {
+        "default": "QMS"
+      },
+      "title": {
+        "default": "QMS Prozessdokumente",
+        "de-de": "QMS Prozessdokumente",
+        "en-us": "QMS Process documents",
+        "fr-fr": "QMS Documents de processus",
+        "it-it": "QMS Documenti di processo"
+      },
+      "description": {
+        "default": "Dokumente des aktuellen Prozesses aus der Bibliothek – ohne Suchindex, mit Freigabestatus.",
+        "de-de": "Dokumente des aktuellen Prozesses aus der Bibliothek – ohne Suchindex, mit Freigabestatus.",
+        "en-us": "Documents of the current process from the library – without search index, with approval status.",
+        "fr-fr": "Documents du processus actuel issus de la bibliothèque – sans index de recherche, avec statut d'approbation.",
+        "it-it": "Documenti del processo corrente dalla raccolta – senza indice di ricerca, con stato di approvazione."
+      },
+      "officeFabricIconFontName": "DocumentSet",
+      "properties": {
+        "title": "Prozessdokumente",
+        "hideDiagrams": true,
+        "groupByType": true
+      }
+    }
+  ]
 }

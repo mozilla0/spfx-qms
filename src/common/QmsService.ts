@@ -27,6 +27,7 @@ import {
   QmsListKey
 } from './qmsSchema';
 import { IQmsThemeFile, parseThemeFile, QMS_THEME_FILE_NAME } from './theme';
+import { IQmsSettings, parseSettings, QMS_SETTINGS_FILE_NAME } from './settings';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type RawItem = Record<string, any>;
@@ -143,6 +144,15 @@ export class QmsService {
       'QmsDocOwner/Id', 'QmsDocOwner/Title', 'QmsDocOwner/EMail', 'CheckoutUser/Id', 'CheckoutUser/Title', 'CheckoutUser/EMail']);
     let items: RawItem[];
     try {
+      items = await list.items.select(...extended.concat(['QmsDocNumber', 'QmsDocNorm']))
+        .expand('QmsDocProcess', 'QmsDocRole', 'Editor', 'QmsDocOwner', 'CheckoutUser').filter(filter).top(5000)();
+    } catch {
+      items = [];
+    }
+    if (items.length > 0) {
+      return items.map(toDocument).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    }
+    try {
       items = await list.items.select(...extended).expand('QmsDocProcess', 'QmsDocRole', 'Editor', 'QmsDocOwner', 'CheckoutUser')
         .filter(filter).top(5000)();
     } catch {
@@ -225,6 +235,24 @@ export class QmsService {
     themeListeners.forEach(l => l());
   }
 
+  /** Websiteweite Einstellungen (Freigabestufen, Dokumentnummern, Wasserzeichen). */
+  public getSettings(force?: boolean): Promise<IQmsSettings> {
+    return this._cached('settings', force, async () => {
+      try {
+        const url: string = `${this.webServerRelativeUrl.replace(/\/$/, '')}/SiteAssets/${QMS_SETTINGS_FILE_NAME}`;
+        return parseSettings(await this._sp.web.getFileByServerRelativePath(url).getJSON());
+      } catch {
+        return parseSettings(undefined);
+      }
+    });
+  }
+
+  public async saveSettings(settings: IQmsSettings): Promise<void> {
+    const assets = await this._sp.web.lists.ensureSiteAssetsLibrary();
+    await assets.rootFolder.files.addUsingPath(QMS_SETTINGS_FILE_NAME, JSON.stringify(settings, undefined, 2), { Overwrite: true });
+    cache.delete(`${this.webAbsoluteUrl}|settings`);
+  }
+
   /** Benachrichtigung, wenn das Farbschema auf dieser Seite gespeichert/zurückgesetzt wurde. */
   public static onThemeChanged(listener: () => void): () => void {
     themeListeners.push(listener);
@@ -245,8 +273,8 @@ export class QmsService {
 
   public getApprovals(force?: boolean): Promise<IQmsApproval[]> {
     return this._cached('approvals', force, async () => {
-      const items: RawItem[] = await this._sp.web.getList(this.listUrl('approvals')).items
-        .select('Id', 'Title', 'Created', 'QmsApprovalTarget', 'QmsApprovalItemId', 'QmsApprovalItemUrl', 'QmsApprovalVersion',
+      const query = (extra: string[]): Promise<RawItem[]> => this._sp.web.getList(this.listUrl('approvals')).items
+        .select(...extra, 'Id', 'Title', 'Created', 'QmsApprovalTarget', 'QmsApprovalItemId', 'QmsApprovalItemUrl', 'QmsApprovalVersion',
           'QmsApprovalStatus', 'QmsApprovalRequestComment', 'QmsApprovalComment', 'QmsApprovalDecidedOn',
           'QmsApprovalRequester/Id', 'QmsApprovalRequester/Title', 'QmsApprovalRequester/EMail',
           'QmsApprovalApprovers/Id', 'QmsApprovalApprovers/Title', 'QmsApprovalApprovers/EMail',
@@ -254,6 +282,12 @@ export class QmsService {
         .expand('QmsApprovalRequester', 'QmsApprovalApprovers', 'QmsApprovalDecidedBy')
         .orderBy('Id', false)
         .top(5000)();
+      let items: RawItem[];
+      try {
+        items = await query(['QmsApprovalStage']);
+      } catch {
+        items = await query([]); // ältere Installation ohne Stufen
+      }
       return items.map(i => ({
         id: i.Id,
         title: i.Title,
@@ -268,7 +302,8 @@ export class QmsService {
         decidedBy: toPerson(i.QmsApprovalDecidedBy),
         decidedOn: toDate(i.QmsApprovalDecidedOn),
         comment: i.QmsApprovalComment || undefined,
-        created: toDate(i.Created)
+        created: toDate(i.Created),
+        stage: i.QmsApprovalStage || undefined
       } as IQmsApproval));
     });
   }
@@ -386,12 +421,18 @@ export class QmsService {
       'QmsProcessGroup/Id', 'QmsProcessGroup/Title', 'QmsParentProcess/Id', 'QmsParentProcess/Title',
       'QmsRole/Id', 'QmsRole/Title', 'QmsProcessOwner/Id', 'QmsProcessOwner/Title', 'QmsProcessOwner/EMail'];
     const expand: string[] = ['QmsProcessGroup', 'QmsParentProcess', 'QmsRole', 'QmsProcessOwner'];
+    const v2: string[] = base.concat(['QmsReviewInterval', 'QmsApprovedOn', 'QmsApprovedBy/Id', 'QmsApprovedBy/Title', 'QmsApprovedBy/EMail']);
+    const v3: string[] = v2.concat(['QmsResources', 'QmsSipocSuppliers', 'QmsSipocCustomers',
+      'QmsConsultedRoles/Id', 'QmsConsultedRoles/Title', 'QmsInformedRoles/Id', 'QmsInformedRoles/Title']);
     let items: RawItem[];
     try {
-      items = await list.items.select(...base.concat(['QmsReviewInterval', 'QmsApprovedOn', 'QmsApprovedBy/Id', 'QmsApprovedBy/Title', 'QmsApprovedBy/EMail']))
-        .expand(...expand.concat(['QmsApprovedBy'])).top(5000)();
+      items = await list.items.select(...v3).expand(...expand.concat(['QmsApprovedBy', 'QmsConsultedRoles', 'QmsInformedRoles'])).top(5000)();
     } catch {
-      items = await list.items.select(...base).expand(...expand).top(5000)();
+      try {
+        items = await list.items.select(...v2).expand(...expand.concat(['QmsApprovedBy'])).top(5000)();
+      } catch {
+        items = await list.items.select(...base).expand(...expand).top(5000)();
+      }
     }
     return items.map(i => ({
       id: i.Id,
@@ -414,7 +455,12 @@ export class QmsService {
       modified: toDate(i.Modified),
       reviewInterval: typeof i.QmsReviewInterval === 'number' ? i.QmsReviewInterval : undefined,
       approvedBy: toPerson(i.QmsApprovedBy),
-      approvedOn: toDate(i.QmsApprovedOn)
+      approvedOn: toDate(i.QmsApprovedOn),
+      resources: i.QmsResources || undefined,
+      sipocSuppliers: i.QmsSipocSuppliers || undefined,
+      sipocCustomers: i.QmsSipocCustomers || undefined,
+      consultedRoles: ((i.QmsConsultedRoles || []) as RawItem[]).map(toLookup).filter(isDefined),
+      informedRoles: ((i.QmsInformedRoles || []) as RawItem[]).map(toLookup).filter(isDefined)
     })).sort(byOrderThenTitle);
   }
 
@@ -546,6 +592,8 @@ function toDocument(i: RawItem): IQmsDocument {
     nextReview: toDate(i.QmsNextReview),
     reviewInterval: typeof i.QmsReviewInterval === 'number' ? i.QmsReviewInterval : undefined,
     requiresAck: i.QmsRequiresAck === true,
-    checkedOutBy: toPerson(i.CheckoutUser)
+    checkedOutBy: toPerson(i.CheckoutUser),
+    docNumber: i.QmsDocNumber || undefined,
+    normReference: i.QmsDocNorm || undefined
   };
 }

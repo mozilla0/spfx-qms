@@ -7,6 +7,7 @@
 export type QmsListKey =
   | 'roles' | 'groups' | 'processes' | 'documents'
   | 'approvals' | 'acks'
+  | 'kpis'
   | 'assets' | 'risks' | 'soa' | 'actions' | 'audits' | 'reviews' | 'suppliers' | 'incidents' | 'legal' | 'trainings';
 
 export type QmsFieldKind =
@@ -76,6 +77,9 @@ export const QMS_CATEGORY_NOTE_FIELD: { id: string; name: string } = {
 };
 
 export const APPROVAL_STATUS: string[] = ['Ausstehend', 'Genehmigt', 'Abgelehnt', 'Zurückgezogen'];
+export const APPROVAL_STAGES: string[] = ['Freigabe', 'Prüfung'];
+export const KPI_FREQUENCIES: string[] = ['Monatlich', 'Quartalsweise', 'Halbjährlich', 'Jährlich'];
+export const KPI_DIRECTIONS: string[] = ['Höher ist besser', 'Tiefer ist besser'];
 export const LOW_MID_HIGH: string[] = ['Niedrig', 'Mittel', 'Hoch'];
 export const SOA_THEMES: string[] = ['Organisatorisch', 'Personenbezogen', 'Physisch', 'Technologisch'];
 export const SOA_IMPLEMENTATION: string[] = ['Nicht umgesetzt', 'Teilweise umgesetzt', 'Umgesetzt'];
@@ -164,7 +168,12 @@ export const QMS_LISTS: IQmsListDef[] = [
         description: 'z. B. ISO 9001:2015 Kap. 8.2' },
       F('QmsReviewInterval', 'Prüfintervall (Monate)', 'Number', { defaultValue: '12', description: 'Nach jeder Freigabe wird die nächste Überprüfung um dieses Intervall verschoben.' }),
       F('QmsApprovedBy', 'Freigegeben von', 'User'),
-      F('QmsApprovedOn', 'Freigegeben am', 'DateTime')
+      F('QmsApprovedOn', 'Freigegeben am', 'DateTime'),
+      F('QmsResources', 'Ressourcen', 'Note', { description: 'Turtle «Womit?»: Systeme, Werkzeuge, Infrastruktur – eine Angabe pro Zeile.' }),
+      F('QmsSipocSuppliers', 'Lieferanten (SIPOC)', 'Note', { description: 'Wer liefert die Inputs? Eine Angabe pro Zeile.' }),
+      F('QmsSipocCustomers', 'Kunden (SIPOC)', 'Note', { description: 'Wer erhält die Outputs? Eine Angabe pro Zeile.' }),
+      F('QmsConsultedRoles', 'Mitwirkende Rollen', 'LookupMulti', { lookupList: 'roles', description: 'RACI «C» – werden vor Entscheiden konsultiert.' }),
+      F('QmsInformedRoles', 'Zu informierende Rollen', 'LookupMulti', { lookupList: 'roles', description: 'RACI «I» – werden über Ergebnisse informiert.' })
     ]
   },
   {
@@ -181,7 +190,24 @@ export const QMS_LISTS: IQmsListDef[] = [
       F('QmsDocOwner', 'Dokumentverantwortliche/r', 'User', { inView: true }),
       F('QmsNextReview', 'Nächste Überprüfung', 'DateTime', { inView: true }),
       F('QmsReviewInterval', 'Prüfintervall (Monate)', 'Number', { defaultValue: '12' }),
-      F('QmsRequiresAck', 'Lesebestätigung erforderlich', 'Boolean', { inView: true })
+      F('QmsRequiresAck', 'Lesebestätigung erforderlich', 'Boolean', { inView: true }),
+      F('QmsDocNumber', 'Dokumentnummer', 'Text', { inView: true, description: 'Wird beim Einreichen zur Freigabe automatisch vergeben.' }),
+      F('QmsDocNorm', 'Normbezug', 'Text', { description: 'z. B. ISO 9001:2015 Kap. 7.5; ISO 27001 A.5.37' })
+    ]
+  },
+  {
+    key: 'kpis', url: 'QmsKennzahlen', title: 'QMS Kennzahlen', template: 100,
+    description: 'Qualitätsziele und Kennzahlen mit Soll-Ist-Vergleich je Prozess (ISO 9001 Kap. 6.2, 9.1).',
+    fields: [
+      F('QmsKpiProcess', 'Prozess', 'Lookup', { lookupList: 'processes', inView: true }),
+      F('QmsKpiTarget', 'Zielwert', 'Number', { inView: true }),
+      F('QmsKpiActual', 'Istwert', 'Number', { inView: true }),
+      F('QmsKpiUnit', 'Einheit', 'Text', { inView: true, description: 'z. B. %, Stunden, Anzahl' }),
+      F('QmsKpiDirection', 'Zielrichtung', 'Choice', { choices: KPI_DIRECTIONS, defaultValue: 'Höher ist besser' }),
+      F('QmsKpiFrequency', 'Erhebung', 'Choice', { choices: KPI_FREQUENCIES, defaultValue: 'Monatlich', inView: true }),
+      F('QmsKpiMeasuredOn', 'Gemessen am', 'DateTime', { inView: true }),
+      F('QmsOwner', 'Verantwortlich', 'User', { inView: true }),
+      F('QmsKpiNote', 'Bemerkung', 'Note')
     ]
   },
 
@@ -195,6 +221,7 @@ export const QMS_LISTS: IQmsListDef[] = [
       F('QmsApprovalItemUrl', 'Link', 'Text'),
       F('QmsApprovalVersion', 'Version', 'Text', { inView: true }),
       F('QmsApprovalStatus', 'Status', 'Choice', { choices: APPROVAL_STATUS, defaultValue: 'Ausstehend', inView: true }),
+      F('QmsApprovalStage', 'Stufe', 'Choice', { choices: APPROVAL_STAGES, defaultValue: 'Freigabe', inView: true }),
       F('QmsApprovalRequester', 'Beantragt von', 'User', { inView: true }),
       F('QmsApprovalApprovers', 'Genehmigende', 'UserMulti', { inView: true }),
       F('QmsApprovalRequestComment', 'Antrag', 'Note'),
@@ -233,9 +260,10 @@ export const QMS_LISTS: IQmsListDef[] = [
     key: 'risks', url: 'QmsRisiken', title: 'QMS Risiken', template: 100, area: 'isms',
     description: 'Risikoregister mit Bewertung, Behandlung und Restrisiko (ISO 27001 Kap. 6.1.2, 6.1.3, 8.2, 8.3).',
     fields: [
+      F('QmsRiskType', 'Art', 'Choice', { choices: ['Risiko', 'Chance'], defaultValue: 'Risiko', inView: true }),
       F('QmsRiskDescription', 'Beschreibung', 'Note'),
       F('QmsRiskAsset', 'Informationswert', 'Lookup', { lookupList: 'assets', inView: true }),
-      F('QmsRiskProcess', 'Prozess', 'Lookup', { lookupList: 'processes' }),
+      F('QmsRiskProcess', 'Prozess', 'Lookup', { lookupList: 'processes', inView: true }),
       F('QmsRiskThreat', 'Bedrohung / Schwachstelle', 'Note'),
       F('QmsLikelihood', 'Eintrittswahrscheinlichkeit (1–5)', 'Number', { inView: true }),
       F('QmsImpact', 'Auswirkung (1–5)', 'Number', { inView: true }),

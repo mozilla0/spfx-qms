@@ -6,19 +6,39 @@
   "version": "*",
   "manifestVersion": 2,
   "requiresCustomScript": false,
-  "supportedHosts": ["SharePointWebPart", "SharePointFullPage", "TeamsTab"],
+  "supportedHosts": [
+    "SharePointWebPart",
+    "SharePointFullPage",
+    "TeamsTab"
+  ],
   "supportsThemeVariants": true,
   "supportsFullBleed": true,
-  "preconfiguredEntries": [{
-    "groupId": "246ba944-4fa8-4b39-95e9-de671dcea279",
-    "group": { "default": "QMS" },
-    "title": { "default": "QMS Prozesslandkarte" },
-    "description": { "default": "Grafische Prozesslandkarte aus den Stammdaten (Kategorien, Prozessgruppen, Prozesse)." },
-    "officeFabricIconFontName": "Org",
-    "properties": {
-      "title": "Prozesslandkarte",
-      "showCustomerFrame": true,
-      "showSearch": true
+  "preconfiguredEntries": [
+    {
+      "groupId": "246ba944-4fa8-4b39-95e9-de671dcea279",
+      "group": {
+        "default": "QMS"
+      },
+      "title": {
+        "default": "QMS Prozesslandkarte",
+        "de-de": "QMS Prozesslandkarte",
+        "en-us": "QMS Process map",
+        "fr-fr": "QMS Cartographie des processus",
+        "it-it": "QMS Mappa dei processi"
+      },
+      "description": {
+        "default": "Grafische Prozesslandkarte aus den Stammdaten (Kategorien, Prozessgruppen, Prozesse).",
+        "de-de": "Grafische Prozesslandkarte aus den Stammdaten (Kategorien, Prozessgruppen, Prozesse).",
+        "en-us": "Graphical process map from master data (categories, process groups, processes).",
+        "fr-fr": "Cartographie graphique des processus à partir des données de base (catégories, groupes de processus, processus).",
+        "it-it": "Mappa grafica dei processi dai dati di base (categorie, gruppi di processi, processi)."
+      },
+      "officeFabricIconFontName": "Org",
+      "properties": {
+        "title": "Prozesslandkarte",
+        "showCustomerFrame": true,
+        "showSearch": true
+      }
     }
-  }]
+  ]
 }

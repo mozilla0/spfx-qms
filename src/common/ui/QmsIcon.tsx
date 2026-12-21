@@ -2,6 +2,9 @@ import * as React from 'react';
 
 /** Einheitliches Linien-Icon-Set (24×24, 1.8 px Strich) – keine Abhängigkeit von Icon-Fonts. */
 const PATHS: Record<string, string> = {
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  print: 'M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z',
+  grid: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
   map: 'M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20',
   process: 'M4 7h6M4 12h10M4 17h7M17 5l3 2-3 2M17 15l3 2-3 2',
   diagram: 'M4 4h6v5H4zM14 15h6v5h-6zM7 9v4h10v2M14 6.5h6M17 6.5V12',

@@ -7,7 +7,10 @@
 export interface IDemoAsset { title: string; type: string; classification: string; c: string; i: string; a: string; location: string; me?: boolean; }
 export interface IDemoRisk {
   title: string; asset?: string; process?: string; threat: string; l: number; i: number; treatment: string; controls: string;
-  rl?: number; ri?: number; status: string; reviewDays: number; me?: boolean;
+  rl?: number; ri?: number; status: string; reviewDays: number; me?: boolean; type?: 'Risiko' | 'Chance';
+}
+export interface IDemoKpi {
+  title: string; process: string; target: number; actual?: number; unit: string; lower?: boolean; frequency: string; measuredDays?: number; me?: boolean; note?: string;
 }
 export interface IDemoAction { title: string; source: string; type: string; cause?: string; dueDays: number; status: string; process?: string; risk?: string; audit?: string; me?: boolean; }
 export interface IDemoAudit { title: string; type: string; days: number; status: string; processes: string[]; scope: string; result?: string; me?: boolean; }
@@ -48,6 +51,25 @@ export const DEMO_RISKS: IDemoRisk[] = [
     l: 3, i: 3, treatment: 'Reduzieren', controls: 'A.5.19, A.5.20, A.5.22', rl: 2, ri: 2, status: 'In Behandlung', reviewDays: 30 },
   { title: 'Fehlende Wiederherstellbarkeit von Backups', asset: 'Microsoft 365 Tenant', process: 'Datensicherung überwachen',
     threat: 'Ungetestete Sicherungen', l: 2, i: 4, treatment: 'Reduzieren', controls: 'A.8.13, A.5.30', rl: 1, ri: 4, status: 'Behandelt', reviewDays: 60 }
+];
+
+export const DEMO_CHANCES: IDemoRisk[] = [
+  { title: 'Mehr Direktaufträge über den Webshop', process: 'Kundenauftrag abwickeln', threat: 'Kunden bestellen zunehmend online; weniger manuelle Erfassung',
+    l: 4, i: 3, treatment: 'Reduzieren', controls: '', status: 'In Behandlung', reviewDays: 90, type: 'Chance', me: true },
+  { title: 'Rahmenverträge mit Schlüssellieferanten', process: 'Material bestellen', threat: 'Bessere Konditionen und Liefersicherheit',
+    l: 3, i: 3, treatment: 'Reduzieren', controls: '', status: 'Offen', reviewDays: 120, type: 'Chance' }
+];
+
+export const DEMO_KPIS: IDemoKpi[] = [
+  { title: 'Liefertermintreue', process: 'Kundenauftrag abwickeln', target: 95, actual: 96.4, unit: '%', frequency: 'Monatlich', measuredDays: -12, me: true },
+  { title: 'Durchlaufzeit Bestellung bis Versand', process: 'Kundenauftrag abwickeln', target: 48, actual: 52, unit: 'Stunden', lower: true, frequency: 'Monatlich', measuredDays: -40, me: true,
+    note: 'Engpass in der Kommissionierung während der Inventurwochen.' },
+  { title: 'Reklamationsquote', process: 'Reklamation bearbeiten', target: 0.5, actual: 0.4, unit: '%', lower: true, frequency: 'Quartalsweise', measuredDays: -30, me: true },
+  { title: 'Bearbeitungszeit Reklamationen', process: 'Reklamation bearbeiten', target: 10, actual: 10.8, unit: 'Arbeitstage', lower: true, frequency: 'Quartalsweise', measuredDays: -30 },
+  { title: 'Anteil A-Lieferanten', process: 'Lieferanten bewerten', target: 70, actual: 58, unit: '%', frequency: 'Halbjährlich', measuredDays: -60 },
+  { title: 'Durchgeführte interne Audits', process: 'Interne Audits durchführen', target: 100, actual: 80, unit: '%', frequency: 'Jährlich', measuredDays: -90, me: true },
+  { title: 'Erfolgreiche Restore-Tests', process: 'Datensicherung überwachen', target: 4, actual: 4, unit: 'pro Jahr', frequency: 'Quartalsweise', measuredDays: -20 },
+  { title: 'Teilnahme Sicherheitsschulung', process: 'Neue Mitarbeitende einführen', target: 100, unit: '%', frequency: 'Jährlich' }
 ];
 
 export const DEMO_AUDITS: IDemoAudit[] = [

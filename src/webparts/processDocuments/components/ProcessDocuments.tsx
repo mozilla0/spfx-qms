@@ -13,6 +13,7 @@ import { QmsNoProcess } from '../../../common/ui/QmsNoProcess';
 import { useProcess } from '../../../common/useProcess';
 import { fileOpenUrl } from '../../../common/links';
 import { QMS_DIAGRAM_DOCTYPE, QMS_DOCTYPE_CHOICES } from '../../../common/qmsSchema';
+import { t } from '../../../common/i18n';
 import * as strings from 'QmsStrings';
 
 export interface IProcessDocumentsProps {
@@ -44,6 +45,7 @@ const DocumentRow: React.FC<{
   const needsAck: boolean = !!doc.requiresAck && isReleased(doc);
   const acked: boolean = needsAck && !!me && acks.some(a => a.docId === doc.id && a.version === majorVersion(doc.uiVersion) && !!a.user && a.user.id === me.id);
   const meta: string = [
+    doc.docNumber,
     doc.modified && strings.DocsModified.replace('{0}', formatDate(doc.modified)),
     doc.editor,
     doc.uiVersion && `v${doc.uiVersion}`,
@@ -114,7 +116,7 @@ export const ProcessDocuments: React.FC<IProcessDocumentsProps> = props => {
     order.forEach(type => {
       const items: IQmsDocument[] = visible.filter(d => (d.docType || strings.DocsOther) === type);
       if (items.length > 0) {
-        groups.push({ label: type, items });
+        groups.push({ label: t(type), items });
       }
     });
   } else {

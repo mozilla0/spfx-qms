@@ -7,6 +7,7 @@ import { IPropertyPaneField, PropertyPaneTextField, PropertyPaneToggle } from '@
 import { QmsService } from './QmsService';
 import styles from './ui/Qms.module.scss';
 import { applyTokens, clearTokens, deriveTokens, ensureFontStylesheet, IQmsThemeFile, isDarkColor } from './theme';
+import { setQmsLanguage } from './i18n';
 import * as strings from 'QmsStrings';
 
 export interface IQmsBaseWebPartProps {
@@ -31,6 +32,7 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
 
   protected async onInit(): Promise<void> {
     await super.onInit();
+    setQmsLanguage(this.context.pageContext.cultureInfo.currentUICultureName);
     this.service = new QmsService(this.context, this.properties.siteUrl);
     this._themeProvider = this.context.serviceScope.consume(ThemeProvider.serviceKey);
     this._siteTheme = this._themeProvider.tryGetTheme();

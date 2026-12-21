@@ -30,6 +30,8 @@ export interface IDemoDocument {
   status: DemoDocStatus;
   /** Lesebestätigung erforderlich. */
   ack?: boolean;
+  /** Normbezug (für die Normabdeckung). */
+  norm?: string;
 }
 
 export interface IDemoProcess {
@@ -48,6 +50,13 @@ export interface IDemoProcess {
   input?: string;
   output?: string;
   kpi?: string;
+  /** Turtle «Womit?» und SIPOC. */
+  resources?: string;
+  suppliers?: string;
+  customers?: string;
+  /** RACI: mitwirkende (C) und zu informierende (I) Rollen. */
+  consulted?: string[];
+  informed?: string[];
   diagram?: IBpmnDiagram;
   documents?: IDemoDocument[];
 }
@@ -239,9 +248,11 @@ export const DEMO_PROCESSES: IDemoProcess[] = [
     description: 'Vom Bestelleingang bis zur Auslieferung beim Kunden – inklusive Bonitätsprüfung und Versand.', norm: `${ISO} Kap. 8.2, 8.5`,
     input: 'Kundenbestellung\nKundenstammdaten\nLagerbestand', output: 'Auftragsbestätigung\nAusgelieferte Ware\nRechnung',
     kpi: 'Durchlaufzeit Bestellung → Versand < 48 Stunden\nLiefertermintreue > 95 %',
+    resources: 'ERP-System\nWebshop\nCRM\nLagerverwaltung', suppliers: 'Kunde\nAussendienst\nLager', customers: 'Kunde\nBuchhaltung\nVersand',
+    consulted: ['Leiter/in Finanzen', 'Leiter/in Logistik'], informed: ['Geschäftsleitung'],
     diagram: DIAGRAM_ORDER,
     documents: [
-      { name: 'Arbeitsanweisung Auftragserfassung', type: 'Anleitung', format: 'pdf', status: 'approved' },
+      { name: 'Arbeitsanweisung Auftragserfassung', type: 'Anleitung', format: 'pdf', status: 'approved', norm: 'ISO 9001:2015 Kap. 8.2' },
       { name: 'Kurzanleitung Auftragserfassung', type: 'Anleitung', format: 'md', status: 'approved', ack: true },
       { name: 'Prozessbeschreibung Kundenauftrag', type: 'Dokumentation', format: 'pdf', status: 'pending' },
       { name: 'Checkliste Versandbereitschaft', type: 'Checkliste', format: 'csv', status: 'approved' }
@@ -276,8 +287,10 @@ export const DEMO_PROCESSES: IDemoProcess[] = [
   { title: 'Reklamation bearbeiten', key: 'REKLAMATION', group: 'Kundenservice', role: 'Qualitätsmanager/in', status: 'Freigegeben', version: '2.2', reviewInMonths: 5, ownerIsCurrentUser: true,
     description: 'Kundenreklamationen erfassen, Ursachen analysieren, Massnahmen umsetzen und Kunden informieren.', norm: `${ISO} Kap. 8.7, 10.2`,
     input: 'Reklamation des Kunden\nLieferdaten', output: 'Antwort an den Kunden\nKorrekturmassnahmen', kpi: 'Bearbeitungszeit < 10 Arbeitstage\nReklamationsquote < 0,5 %',
+    resources: 'CRM (Reklamationsmodul)\n8D-Vorlage\nPrüfmittel', suppliers: 'Kunde\nKundenservice\nProduktion', customers: 'Kunde\nProduktion\nGeschäftsleitung',
+    consulted: ['Leiter/in Produktion', 'Verkaufsleiter/in'], informed: ['Geschäftsleitung'],
     diagram: DIAGRAM_COMPLAINT,
-    documents: [{ name: 'Formular 8D-Report', type: 'Formular', format: 'pdf', status: 'approved' }, { name: 'Leitfaden Ursachenanalyse', type: 'Anleitung', format: 'pdf', status: 'pending' }] },
+    documents: [{ name: 'Formular 8D-Report', type: 'Formular', format: 'pdf', status: 'approved', norm: 'ISO 9001:2015 Kap. 10.2' }, { name: 'Leitfaden Ursachenanalyse', type: 'Anleitung', format: 'pdf', status: 'pending' }] },
   { title: 'Ursache analysieren', key: 'URSACHE', group: 'Kundenservice', role: 'Qualitätsmanager/in', status: 'Freigegeben', version: '1.0', reviewInMonths: 9, parent: 'Reklamation bearbeiten',
     description: 'Ursachenanalyse mit 5-Why oder Ishikawa durchführen und dokumentieren.' },
   { title: 'Korrekturmassnahme umsetzen', key: 'KORREKTUR', group: 'Kundenservice', role: 'Leiter/in Produktion', status: 'In Prüfung', version: '0.9', reviewInMonths: 6, parent: 'Reklamation bearbeiten',

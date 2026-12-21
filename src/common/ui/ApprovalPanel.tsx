@@ -4,6 +4,7 @@ import { IQmsApprovalSubject, QmsWorkflow } from '../QmsWorkflow';
 import { IQmsApproval, IQmsCurrentUser } from '../models';
 import { cx, errorMessage, formatDate, qmsStyles as styles, QmsButton, QmsChip, QmsTone, useAsync } from './components';
 import { QmsIcon } from './QmsIcon';
+import { t } from '../i18n';
 import * as strings from 'QmsStrings';
 
 export const APPROVAL_TONES: Record<string, QmsTone> = {
@@ -66,9 +67,9 @@ export const ApprovalPanel: React.FC<IApprovalPanelProps> = ({ service, subject,
         <QmsIcon name="shield" size={16} />
         <strong>{strings.ApprovalTitle}</strong>
         {pending
-          ? <QmsChip tone="warning" dot>{strings.ApprovalPendingWith.replace('{0}', pending.approvers.map(a => a.title).join(', '))}</QmsChip>
+          ? <QmsChip tone="warning" dot>{pending.stage === 'Prüfung' ? `${t('Prüfung')} · ` : ''}{strings.ApprovalPendingWith.replace('{0}', pending.approvers.map(a => a.title).join(', '))}</QmsChip>
           : history[0] && <QmsChip tone={APPROVAL_TONES[history[0].status]} dot>
-            {history[0].status}{history[0].decidedOn ? ` · ${formatDate(history[0].decidedOn)}` : ''}
+            {t(history[0].status)}{history[0].decidedOn ? ` · ${formatDate(history[0].decidedOn)}` : ''}
           </QmsChip>}
         <span className={styles.spacer} />
         {!pending && mode === 'idle' && (
@@ -114,7 +115,7 @@ export const ApprovalPanel: React.FC<IApprovalPanelProps> = ({ service, subject,
           <ol>
             {history.slice(0, 10).map(a => (
               <li key={a.id}>
-                <QmsChip tone={APPROVAL_TONES[a.status]}>{a.status}</QmsChip>
+                <QmsChip tone={APPROVAL_TONES[a.status]}>{t(a.status)}{a.stage === 'Prüfung' ? ` · ${t('Prüfung')}` : ''}</QmsChip>
                 <span>{a.version ? `v${a.version} · ` : ''}{a.requester ? a.requester.title : ''} → {a.decidedBy ? a.decidedBy.title : a.approvers.map(p => p.title).join(', ')}</span>
                 <span className={styles.rowMeta}>{formatDate(a.decidedOn || a.created)}{a.comment ? ` · «${a.comment}»` : ''}</span>
               </li>

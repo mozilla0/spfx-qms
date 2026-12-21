@@ -12,6 +12,8 @@ import {
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './RegisterView.module.scss';
 import { RecordForm } from '../../../common/ui/RecordForm';
+import { t } from '../../../common/i18n';
+import { formatKpiValue, KPI_TONES, kpiState } from '../../../common/kpis';
 import * as strings from 'QmsStrings';
 
 export const ACK_REGISTER: string = 'acks';
@@ -65,6 +67,9 @@ function plainValue(column: IRegisterColumn, row: RawItem): string {
   switch (column.kind) {
     case 'risk': return String(scoreOf(row, false) ?? '');
     case 'residual': return String(scoreOf(row, true) ?? '');
+    case 'kpi': return `${formatKpiValue(row.QmsKpiActual, row.QmsKpiUnit)} / ${formatKpiValue(row.QmsKpiTarget, row.QmsKpiUnit)}`;
+    case 'kpistatus': return t(kpiState(row));
+    case 'choice': return v ? t(String(v)) : '';
     case 'date': return formatDate(toDate(v as string));
     case 'person': return v && (v as RawItem).Title ? (v as RawItem).Title : '';
     case 'persons':
@@ -96,7 +101,7 @@ function sortValue(column: IRegisterColumn | undefined, field: string, row: RawI
 
 function exportCsv(def: IRegisterDef, rows: RawItem[]): void {
   const esc = (v: string): string => `"${v.replace(/"/g, '""')}"`;
-  const header: string = def.columns.map(c => esc(c.label)).join(';');
+  const header: string = def.columns.map(c => esc(t(c.label))).join(';');
   const lines: string[] = rows.map(r => def.columns.map(c => esc(plainValue(c, r))).join(';'));
   const blob: Blob = new Blob(['\ufeff' + [header].concat(lines).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a: HTMLAnchorElement = document.createElement('a');
@@ -147,11 +152,22 @@ const Cell: React.FC<{ def: IRegisterDef; column: IRegisterColumn; row: RawItem;
     }
     case 'choice': {
       if (column.field === 'QmsImplementation' && row.QmsApplicable === 'Nein') {
-        return <QmsChip tone="neutral">{NOT_APPLICABLE}</QmsChip>;
+        return <QmsChip tone="neutral">{t(NOT_APPLICABLE)}</QmsChip>;
       }
       if (!value) { return null; }
       const tone: QmsTone = (column.tones && column.tones[String(value)]) || 'neutral';
-      return <QmsChip tone={tone} dot={tone !== 'neutral'}>{String(value)}</QmsChip>;
+      return <QmsChip tone={tone} dot={tone !== 'neutral'}>{t(String(value))}</QmsChip>;
+    }
+    case 'kpi':
+      return (
+        <span className={styles.nowrap}>
+          <strong>{formatKpiValue(row.QmsKpiActual, row.QmsKpiUnit)}</strong>
+          <span className={styles.note}> / {formatKpiValue(row.QmsKpiTarget, row.QmsKpiUnit)}</span>
+        </span>
+      );
+    case 'kpistatus': {
+      const st = kpiState(row);
+      return <QmsChip tone={KPI_TONES[st]} dot={st !== 'Kein Messwert'}>{t(st)}</QmsChip>;
     }
     case 'person': {
       const p: IQmsPerson | undefined = toPerson(value as RawItem);
@@ -342,7 +358,7 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
         <RecordForm service={service} listKey={def.key} itemId={form.itemId} anchor={anchorRef}
           onClose={() => setForm(undefined)} onSaved={() => { setForm(undefined); setForce(f => f + 1); }} />
       )}
-      <p className={styles.lead}>{def.description}</p>
+      <p className={styles.lead}>{t(def.description)}</p>
 
       {data.loading && !data.data && <QmsSkeleton blocks={2} lines={3} />}
       {!!data.error && <QmsError error={new Error(`${errorMessage(data.error)} ${strings.RegisterMissingHint}`)} onRetry={data.reload} />}
@@ -388,7 +404,7 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
               {statuses.map(s => (
                 <button key={s} type="button" className={cx(styles.filter, status === s && styles.filterActive)}
                   onClick={() => setStatus(status === s ? undefined : s)}>
-                  {s} <span>{rows.filter(r => statusOf(def, r) === s).length}</span>
+                  {t(s)} <span>{rows.filter(r => statusOf(def, r) === s).length}</span>
                 </button>
               ))}
             </div>
@@ -411,7 +427,7 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
                         <th key={c.field + c.label} className={c.secondary ? styles.secondary : undefined}
                           aria-sort={sort && sort.field === c.field ? (sort.asc ? 'ascending' : 'descending') : undefined}
                           onClick={() => setSort(s => ({ field: c.field, asc: s && s.field === c.field ? !s.asc : true }))}>
-                          {c.label}
+                          {t(c.label)}
                           {sort && sort.field === c.field && <span className={styles.sortMark}>{sort.asc ? '▲' : '▼'}</span>}
                         </th>
                       ))}
@@ -488,7 +504,7 @@ const AckReport: React.FC<{ service: QmsService }> = ({ service }) => {
 // --- Hauptkomponente ---------------------------------------------------------------
 
 export const RegisterView: React.FC<IRegisterViewProps> = props => {
-  const tabs: { key: string; title: string; icon: string }[] = QMS_REGISTERS.map(r => ({ key: r.key as string, title: r.title, icon: r.icon as string }))
+  const tabs: { key: string; title: string; icon: string }[] = QMS_REGISTERS.map(r => ({ key: r.key as string, title: t(r.title), icon: r.icon as string }))
     .concat([{ key: ACK_REGISTER, title: strings.AckReportTitle, icon: 'check' }]);
   const fixed: boolean = props.register !== 'all';
   const startKey: string = fixed ? props.register

@@ -1,10 +1,11 @@
+import { t } from './i18n';
 import { QmsListKey } from './qmsSchema';
 import { QmsTone } from './ui/components';
 import { QmsIconName } from './ui/QmsIcon';
 
 /** Darstellungsarten einer Registerspalte. */
 export type RegisterColumnKind =
-  | 'title' | 'text' | 'note' | 'number' | 'date' | 'choice' | 'person' | 'persons' | 'lookup' | 'lookups' | 'risk' | 'residual';
+  | 'title' | 'text' | 'note' | 'number' | 'date' | 'choice' | 'person' | 'persons' | 'lookup' | 'lookups' | 'risk' | 'residual' | 'kpi' | 'kpistatus';
 
 export interface IRegisterColumn {
   field: string;
@@ -28,7 +29,7 @@ export interface IRegisterDef {
   ownerField?: string;
   /** Zusätzliche Felder für Berechnungen. */
   extraSelect?: string[];
-  visual?: 'risk' | 'soa';
+  visual?: 'risk' | 'soa' | 'kpi';
   /** Standardsortierung (Feld, aufsteigend). */
   sort?: [string, boolean];
   readOnly?: boolean;
@@ -49,6 +50,8 @@ export const QMS_REGISTERS: IRegisterDef[] = [
     sort: ['risk', false],
     columns: [
       { field: 'Title', label: 'Risiko', kind: 'title' },
+      { field: 'QmsRiskType', label: 'Art', kind: 'choice', tones: { 'Risiko': 'neutral', 'Chance': 'success' }, secondary: true },
+      { field: 'QmsRiskProcess', label: 'Prozess', kind: 'lookup', secondary: true },
       { field: 'QmsRiskAsset', label: 'Informationswert', kind: 'lookup', secondary: true },
       { field: 'risk', label: 'Risiko', kind: 'risk' },
       { field: 'QmsTreatment', label: 'Behandlung', kind: 'choice' },
@@ -56,6 +59,21 @@ export const QMS_REGISTERS: IRegisterDef[] = [
       { field: 'QmsOwner', label: 'Risikoeigner/in', kind: 'person', secondary: true },
       { field: 'QmsRegisterStatus', label: 'Status', kind: 'choice', tones: STATUS_OPEN_DONE },
       { field: 'QmsNextReview', label: 'Überprüfung', kind: 'date' }
+    ]
+  },
+  {
+    key: 'kpis', title: 'Kennzahlen', icon: 'layers', visual: 'kpi',
+    description: 'Qualitätsziele und Kennzahlen mit Soll-Ist-Vergleich je Prozess (ISO 9001 Kap. 6.2, 9.1).',
+    ownerField: 'QmsOwner', sort: ['Title', true],
+    extraSelect: ['QmsKpiTarget', 'QmsKpiActual', 'QmsKpiUnit', 'QmsKpiDirection', 'QmsKpiMeasuredOn', 'QmsKpiFrequency'],
+    columns: [
+      { field: 'Title', label: 'Kennzahl', kind: 'title' },
+      { field: 'QmsKpiProcess', label: 'Prozess', kind: 'lookup' },
+      { field: 'value', label: 'Ist / Soll', kind: 'kpi' },
+      { field: 'state', label: 'Zielerreichung', kind: 'kpistatus' },
+      { field: 'QmsKpiFrequency', label: 'Erhebung', kind: 'choice', secondary: true },
+      { field: 'QmsKpiMeasuredOn', label: 'Gemessen am', kind: 'date', secondary: true },
+      { field: 'QmsOwner', label: 'Verantwortlich', kind: 'person', secondary: true }
     ]
   },
   {
@@ -212,7 +230,7 @@ export function registerQuery(def: IRegisterDef): { select: string[]; expand: st
   const select: string[] = ['Id', 'Title', 'Created', 'Modified'];
   const expand: string[] = [];
   const addField = (field: string, kind: RegisterColumnKind): void => {
-    if (kind === 'risk' || kind === 'residual' || select.indexOf(field) >= 0 || expand.indexOf(field) >= 0) {
+    if (kind === 'risk' || kind === 'residual' || kind === 'kpi' || kind === 'kpistatus' || select.indexOf(field) >= 0 || expand.indexOf(field) >= 0) {
       return;
     }
     if (kind === 'person' || kind === 'persons') {
@@ -242,10 +260,10 @@ export function riskLevel(score?: number): { label: string; tone: QmsTone } | un
   if (score === undefined) {
     return undefined;
   }
-  if (score >= 15) { return { label: 'Kritisch', tone: 'danger' }; }
-  if (score >= 10) { return { label: 'Hoch', tone: 'danger' }; }
-  if (score >= 5) { return { label: 'Mittel', tone: 'warning' }; }
-  return { label: 'Niedrig', tone: 'success' };
+  if (score >= 15) { return { label: t('Kritisch'), tone: 'danger' }; }
+  if (score >= 10) { return { label: t('Hoch'), tone: 'danger' }; }
+  if (score >= 5) { return { label: t('Mittel'), tone: 'warning' }; }
+  return { label: t('Niedrig'), tone: 'success' };
 }
 
 /** Natürliche Sortierung von Massnahmen-Nummern (A.5.2 vor A.5.10). */

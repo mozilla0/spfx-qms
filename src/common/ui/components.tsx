@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { qmsLocale } from '../i18n';
 import styles from './Qms.module.scss';
 import { QmsIcon, QmsIconName } from './QmsIcon';
 import { IQmsPerson, QmsModerationStatus } from '../models';
@@ -183,7 +184,7 @@ export function errorMessage(error: unknown): string {
 }
 
 export function formatDate(date?: Date): string {
-  return date ? date.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  return date ? date.toLocaleDateString(qmsLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
 }
 
 export function fileKind(extension: string): string {

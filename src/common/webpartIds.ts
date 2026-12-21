@@ -8,5 +8,6 @@ export const QMS_WEBPART_IDS = {
   setup: '6fd1f809-5a33-4621-8a62-75c73c8e9979',
   register: 'bd7a5183-2d4a-4c2b-a752-f77cb7e01256',
   cockpit: 'c557813b-9bdc-4461-aaad-f8e0f8db9a2f',
-  tasks: '6e592ac4-a5e4-4847-a7f6-6542d75d1fac'
+  tasks: '6e592ac4-a5e4-4847-a7f6-6542d75d1fac',
+  reports: '5b0f3c2a-8d1e-4f6b-9a7c-2e4d6f8a1b3c'
 };

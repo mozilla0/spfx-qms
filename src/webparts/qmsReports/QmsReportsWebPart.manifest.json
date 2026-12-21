@@ -1,0 +1,42 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
+  "id": "5b0f3c2a-8d1e-4f6b-9a7c-2e4d6f8a1b3c",
+  "alias": "QmsReportsWebPart",
+  "componentType": "WebPart",
+  "version": "*",
+  "manifestVersion": 2,
+  "requiresCustomScript": false,
+  "supportedHosts": [
+    "SharePointWebPart",
+    "SharePointFullPage",
+    "TeamsTab"
+  ],
+  "supportsThemeVariants": true,
+  "supportsFullBleed": true,
+  "preconfiguredEntries": [
+    {
+      "groupId": "246ba944-4fa8-4b39-95e9-de671dcea279",
+      "group": {
+        "default": "QMS"
+      },
+      "title": {
+        "default": "QMS Berichte",
+        "de-de": "QMS Berichte",
+        "en-us": "QMS Reports",
+        "fr-fr": "QMS Rapports",
+        "it-it": "QMS Rapporti"
+      },
+      "description": {
+        "default": "Normabdeckung ISO 9001/27001, Management-Review- und Auditbericht (Druck/PDF) sowie RACI-Matrix.",
+        "de-de": "Normabdeckung ISO 9001/27001, Management-Review- und Auditbericht (Druck/PDF) sowie RACI-Matrix.",
+        "en-us": "ISO 9001/27001 standard coverage, management review and audit report (print/PDF) and RACI matrix.",
+        "fr-fr": "Couverture normative ISO 9001/27001, rapport de revue de direction et d'audit (impression/PDF) et matrice RACI.",
+        "it-it": "Copertura normativa ISO 9001/27001, rapporto di riesame della direzione e di audit (stampa/PDF) e matrice RACI."
+      },
+      "officeFabricIconFontName": "ReportDocument",
+      "properties": {
+        "title": "QMS Berichte"
+      }
+    }
+  ]
+}

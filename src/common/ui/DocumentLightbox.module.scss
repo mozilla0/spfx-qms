@@ -100,3 +100,12 @@ $ease: cubic-bezier(.2, .8, .2, 1);
 }
 .bodyForm { background: var(--qms-surface); padding: 20px 22px; }
 .footerSplit { justify-content: space-between; }
+
+.watermark {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  display: grid; place-items: center; z-index: 2;
+  span {
+    transform: rotate(-28deg); font-size: clamp(48px, 9vw, 120px); font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    color: rgba(180, 35, 24, .16); border: 6px solid rgba(180, 35, 24, .14); border-radius: 18px; padding: 4px 28px; white-space: nowrap;
+  }
+}

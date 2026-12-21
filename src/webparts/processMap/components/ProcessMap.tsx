@@ -8,6 +8,7 @@ import { QmsIcon } from '../../../common/ui/QmsIcon';
 import { processUrl } from '../../../common/links';
 import styles from './ProcessMap.module.scss';
 import { RecordForm } from '../../../common/ui/RecordForm';
+import { t } from '../../../common/i18n';
 import * as strings from 'QmsStrings';
 
 export interface IProcessMapProps {
@@ -46,7 +47,7 @@ const ProcessGrid: React.FC<{
           {showGroup && p.group && <span className={styles.processGroupLabel}>{p.group.title}{p.parent ? ` › ${p.parent.title}` : ''}</span>}
           {p.description && <p className={styles.processDesc}>{p.description}</p>}
           <div className={styles.processFoot}>
-            {p.status && <QmsChip tone={statusTone(p.status)} dot>{p.status}</QmsChip>}
+            {p.status && <QmsChip tone={statusTone(p.status)} dot>{t(p.status)}</QmsChip>}
             {children > 0 && <QmsChip>{strings.MapSubCount.replace('{0}', String(children))}</QmsChip>}
             {p.owner && <QmsPerson person={p.owner} photoUrl={service.userPhotoUrl(p.owner.email)} />}
           </div>

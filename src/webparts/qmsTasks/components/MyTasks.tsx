@@ -8,6 +8,7 @@ import { DocumentLightbox, useDocumentPreview } from '../../../common/ui/Documen
 import { cx, errorMessage, formatDate, qmsStyles, QmsButton, QmsCard, QmsChip, QmsError, QmsFileBadge, QmsSkeleton, useAsync } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from '../../../common/ui/Dashboard.module.scss';
+import { t } from '../../../common/i18n';
 import * as strings from 'QmsStrings';
 
 export interface IMyTasksProps {
@@ -72,7 +73,9 @@ const DecisionCard: React.FC<{
           </div>} />
       )}
       <div className={styles.decisionHead}>
-        <QmsChip tone="warning" dot>{approval.target}</QmsChip>
+        <QmsChip tone="warning" dot>{t(approval.target)}</QmsChip>
+        {approval.stage === 'Prüfung' && <QmsChip tone="info">{t('Prüfung')}</QmsChip>}
+        {doc && doc.docNumber && <QmsChip>{doc.docNumber}</QmsChip>}
         <a className={styles.itemTitle} href={href} target="_blank" rel="noopener noreferrer" data-interception="off"
           title={doc ? strings.PreviewHint : undefined} onClick={openDoc}>{approval.title}</a>
         {approval.version && <QmsChip>v{approval.version}</QmsChip>}

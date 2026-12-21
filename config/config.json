@@ -39,6 +39,10 @@
         {
           "entrypoint": "./lib/webparts/qmsTasks/QmsTasksWebPart.js",
           "manifest": "./src/webparts/qmsTasks/QmsTasksWebPart.manifest.json"
+        },
+        {
+          "entrypoint": "./lib/webparts/qmsReports/QmsReportsWebPart.js",
+          "manifest": "./src/webparts/qmsReports/QmsReportsWebPart.manifest.json"
         }
       ]
     }
