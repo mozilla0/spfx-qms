@@ -16,9 +16,31 @@ export function processUrl(pageUrl: string, processId: number): string {
   return withParam(pageUrl, 'pid', processId);
 }
 
+/** Dateitypen, die SharePoint Online im eigenen Viewer/Editor öffnet (Markdown, Text). */
+const VIEWER_EXTENSIONS: string[] = ['md', 'markdown', 'txt'];
+
+/** Bibliothek der Prozessdokumente (siehe qmsSchema, Liste «documents»). */
+const DOCUMENT_LIBRARY: string = 'QmsProzessdokumente';
+
+/**
+ * Öffnen-Link für ein Dokument: Office-Dateien in Office für das Web, Markdown und Text im SharePoint-Viewer
+ * (mit Bearbeiten), alles andere direkt (PDF, Bilder, SVG im Browser).
+ */
 export function fileOpenUrl(serverRelativeUrl: string, extension: string): string {
   const office: string[] = ['doc', 'docx', 'xls', 'xlsx', 'xlsm', 'ppt', 'pptx', 'vsdx'];
-  return office.indexOf(extension) >= 0 ? `${serverRelativeUrl}?web=1` : serverRelativeUrl;
+  if (office.indexOf(extension) >= 0) {
+    return `${serverRelativeUrl}?web=1`;
+  }
+  if (VIEWER_EXTENSIONS.indexOf(extension) >= 0) {
+    const marker: string = `/${DOCUMENT_LIBRARY}/`;
+    const index: number = serverRelativeUrl.indexOf(marker);
+    if (index >= 0) {
+      const library: string = serverRelativeUrl.substring(0, index + marker.length - 1);
+      const parent: string = serverRelativeUrl.substring(0, serverRelativeUrl.lastIndexOf('/'));
+      return `${library}/Forms/AllItems.aspx?id=${encodeURIComponent(serverRelativeUrl)}&parent=${encodeURIComponent(parent)}`;
+    }
+  }
+  return serverRelativeUrl;
 }
 
 /** Normalisiert Texte für Vergleiche (Diagramm-Beschriftung ↔ Prozessname). */

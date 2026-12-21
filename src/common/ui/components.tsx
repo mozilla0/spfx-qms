@@ -192,6 +192,7 @@ export function fileKind(extension: string): string {
   if (extension === 'pdf') { return 'pdf'; }
   if (extension === 'svg' || extension === 'bpmn') { return 'svg'; }
   if (['vsd', 'vsdx'].indexOf(extension) >= 0) { return 'visio'; }
+  if (['md', 'markdown', 'txt'].indexOf(extension) >= 0) { return 'text'; }
   return 'other';
 }
 

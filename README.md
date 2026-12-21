@@ -25,7 +25,7 @@ Lesebestätigungen und die ISMS-Register. Alle Webparts lesen direkt über die L
 | **QMS Prozess-Informationen** | Kopf der Prozessseite: Status, Version, Brotkrumen, Eigner, Rolle inkl. Rolleninhaber, Gültigkeit, Überprüfung (überfällig-Hinweis), Normbezug, Input → Prozess → Output, Kennzahlen. |
 | **QMS Prozessdiagramm (BPMN)** | Lädt das SVG des Prozesses, entfernt aktive Inhalte, Zoom/Verschieben/Vollbild/Tastatur. Aktivitäten, deren Beschriftung einem Prozess entspricht, werden **automatisch klickbar** (auch mehrzeilig, z. B. «Kreditkarten- / buchungen erfassen»). Mehrere Diagramme → Tabs. |
 | **QMS Sub-Prozesse** | Unterprozesse über «Übergeordneter Prozess», nummeriert nach Reihenfolge. |
-| **QMS Prozessdokumente** | Dokumente des Prozesses, gruppiert nach Dokumenttyp, mit Freigabestatus, Ausgecheckt-Hinweis, überfälliger Prüfung, Lesebestätigung und Freigabe-Workflow je Dokument. |
+| **QMS Prozessdokumente** | Dokumente des Prozesses (Office, PDF, Markdown u. a.), gruppiert nach Dokumenttyp, mit Freigabestatus, Ausgecheckt-Hinweis, überfälliger Prüfung, Lesebestätigung und Freigabe-Workflow je Dokument. |
 | **QMS Cockpit** | Kennzahlen (überfällig, offene Freigaben und Massnahmen, Umsetzung SoA, hohe Risiken, Vorfälle, Lesebestätigungsquote, nächstes Audit), fällige Termine und offene Freigaben. |
 | **QMS Meine Aufgaben** | Persönlich: Freigaben entscheiden, Pflichtdokumente bestätigen, fällige Termine, eigene Anträge zurückziehen. |
 | **QMS Register** | ISMS-Register mit Reitern oder fest auf ein Register: Suche, Statusfilter, Sortierung, CSV-Export, Risikomatrix 5×5 (Brutto/Netto), SoA-Umsetzungsgrad je Thema, Lesebestätigungs-Report. `?register=risks&filter=overdue` wählt vor. |
@@ -80,6 +80,8 @@ Optionale Farbschlüssel: `primaryStrong`, `primarySoft`, `primaryFaint`, `text`
 - **Wiedervorlage:** Prozesse, Dokumente und Register haben Prüf- bzw. Fälligkeitsdaten. Cockpit und «Meine Aufgaben»
   zeigen Überfälliges und bald Fälliges. Mails versendet **QMS Einrichtung → Erinnerungen jetzt senden** (im Namen
   der angemeldeten Person) oder täglich automatisch `scripts/Send-QmsReminders.ps1`.
+- **Markdown:** .md-Dateien (und .txt) öffnen im Viewer von SharePoint Online, dort lassen sie sich auch bearbeiten.
+  Freigabe, Versionen und Lesebestätigung funktionieren wie bei Office-Dateien.
 - **Lesebestätigung:** Dokumente mit «Lesebestätigung erforderlich» erscheinen bei allen Mitgliedern unter
   «Zu lesen». Die Bestätigung gilt pro Hauptversion; nach einer neuen Freigabe ist sie erneut fällig.
 - **Mails:** über Microsoft Graph `Mail.Send` im Namen der angemeldeten Person. Ist die Berechtigung nicht genehmigt,
