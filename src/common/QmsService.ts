@@ -2,8 +2,11 @@ import { SPFI } from '@pnp/sp';
 import { SPHttpClient, SPHttpClientResponse } from '@microsoft/sp-http';
 import { WebPartContext } from '@microsoft/sp-webpart-base';
 import { getSP, normalizeSiteUrl } from './sp';
-import { MSGraphClientV3 } from '@microsoft/sp-http';
+import { AadHttpClient, HttpClientResponse } from '@microsoft/sp-http';
+import { IItems } from '@pnp/sp/items';
 import '@pnp/sp/site-groups/web';
+import { parseApprovalStatus, parseApprovalTarget, parseProcessStatus } from './core/status';
+import { QmsWorkflowErrorCode, workflowError } from './core/workflowRules';
 import {
   IQmsAck,
   IQmsApproval,
@@ -11,7 +14,6 @@ import {
   IQmsCurrentUser,
   IQmsDocument,
   IQmsLandscape,
-  IQmsLookup,
   IQmsPerson,
   IQmsProcess,
   IQmsProcessGroup,
@@ -27,10 +29,44 @@ import {
   QmsListKey
 } from './qmsSchema';
 import { IQmsThemeFile, parseThemeFile, QMS_THEME_FILE_NAME } from './theme';
+import { RawItem, toDate, toLookup, toPerson } from './mappers';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export type RawItem = Record<string, any>;
-/* eslint-enable @typescript-eslint/no-explicit-any */
+export { RawItem, toDate, toLookup, toPerson };
+
+/** Site-Konfiguration (SiteAssets/qms-config.json) – gilt für alle Webparts, die auf die QMS-Site zeigen. */
+export interface IQmsConfig {
+  backend?: {
+    /** Basis-URL der Azure Function, z. B. https://qms-backend.azurewebsites.net/api */
+    url: string;
+    /** Application ID URI oder Client-ID der API-App-Registrierung (Ressource für AadHttpClient). */
+    resource: string;
+  };
+}
+
+export const QMS_CONFIG_FILE_NAME: string = 'qms-config.json';
+
+/** Seitengrösse beim Lesen; Listen über 5000 Einträge werden in Seiten geladen. */
+const PAGE_SIZE: number = 2000;
+
+/** Alle Seiten einer Abfrage laden (PnPjs-Iterator über odata.nextLink). */
+export async function getAllItems(query: IItems): Promise<RawItem[]> {
+  const out: RawItem[] = [];
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const iterator: { next: () => Promise<{ done?: boolean; value: RawItem[] }> } =
+    (query.top(PAGE_SIZE) as any)[(Symbol as any).asyncIterator]();
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+  for (;;) {
+    const page = await iterator.next();
+    if (page.done) {
+      break;
+    }
+    for (let i = 0; i < page.value.length; i++) {
+      out.push(page.value[i]);
+    }
+  }
+  return out;
+}
+
 
 interface ICacheEntry {
   time: number;
@@ -94,10 +130,9 @@ export class QmsService {
 
   public getRoles(): Promise<IQmsRole[]> {
     return this._cached('roles', false, async () => {
-      const items: RawItem[] = await this._sp.web.getList(this.listUrl('roles')).items
+      const items: RawItem[] = await getAllItems(this._sp.web.getList(this.listUrl('roles')).items
         .select('Id', 'Title', 'QmsRoleDescription', 'QmsRoleOwners/Id', 'QmsRoleOwners/Title', 'QmsRoleOwners/EMail')
-        .expand('QmsRoleOwners')
-        .top(5000)();
+        .expand('QmsRoleOwners'));
       return items.map(i => ({
         id: i.Id,
         title: i.Title,
@@ -126,30 +161,33 @@ export class QmsService {
   }
 
   public async getDocuments(processId: number): Promise<IQmsDocument[]> {
-    return this._cached(`docs:${processId}`, false, () => this._queryDocuments(`QmsDocProcessId eq ${processId} and FSObjType eq 0`));
+    // Nur indizierte Spalte im Filter (Listenschwellenwert); Ordner werden clientseitig ausgefiltert.
+    return this._cached(`docs:${processId}`, false, () => this._queryDocuments(`QmsDocProcessId eq ${processId}`));
   }
 
   /** Alle Dokumente der Bibliothek (für Aufgaben, Wiedervorlage, Cockpit). */
   public getAllDocuments(force?: boolean): Promise<IQmsDocument[]> {
-    return this._cached('docs:all', force, () => this._queryDocuments('FSObjType eq 0'));
+    return this._cached('docs:all', force, () => this._queryDocuments());
   }
 
-  private async _queryDocuments(filter: string): Promise<IQmsDocument[]> {
+  private async _queryDocuments(filter?: string): Promise<IQmsDocument[]> {
     const list = this._sp.web.getList(this.listUrl('documents'));
     const base: string[] = ['Id', 'UniqueId', 'Title', 'FileLeafRef', 'FileRef', 'Modified', 'QmsDocType',
       'QmsDocProcess/Id', 'QmsDocProcess/Title', 'QmsDocRole/Id', 'QmsDocRole/Title',
-      'Editor/Title', 'OData__ModerationStatus', 'OData__UIVersionString'];
+      'Editor/Title', 'OData__ModerationStatus', 'OData__UIVersionString', 'FSObjType'];
     const extended: string[] = base.concat(['QmsNextReview', 'QmsReviewInterval', 'QmsRequiresAck',
       'QmsDocOwner/Id', 'QmsDocOwner/Title', 'QmsDocOwner/EMail', 'CheckoutUser/Id', 'CheckoutUser/Title', 'CheckoutUser/EMail']);
+    const withFilter = (q: IItems): IItems => (filter ? q.filter(filter) : q);
     let items: RawItem[];
     try {
-      items = await list.items.select(...extended).expand('QmsDocProcess', 'QmsDocRole', 'Editor', 'QmsDocOwner', 'CheckoutUser')
-        .filter(filter).top(5000)();
+      items = await getAllItems(withFilter(list.items.select(...extended)
+        .expand('QmsDocProcess', 'QmsDocRole', 'Editor', 'QmsDocOwner', 'CheckoutUser')));
     } catch {
       // Ältere Installation ohne neue Spalten: Grundfelder laden
-      items = await list.items.select(...base).expand('QmsDocProcess', 'QmsDocRole', 'Editor').filter(filter).top(5000)();
+      items = await getAllItems(withFilter(list.items.select(...base).expand('QmsDocProcess', 'QmsDocRole', 'Editor')));
     }
-    return items.map(toDocument).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return items.filter(i => i.FSObjType !== 1 && i.FSObjType !== '1').map(toDocument)
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
 
   /** BPMN-Diagramme (SVG) eines Prozesses. */
@@ -245,23 +283,22 @@ export class QmsService {
 
   public getApprovals(force?: boolean): Promise<IQmsApproval[]> {
     return this._cached('approvals', force, async () => {
-      const items: RawItem[] = await this._sp.web.getList(this.listUrl('approvals')).items
+      const items: RawItem[] = await getAllItems(this._sp.web.getList(this.listUrl('approvals')).items
         .select('Id', 'Title', 'Created', 'QmsApprovalTarget', 'QmsApprovalItemId', 'QmsApprovalItemUrl', 'QmsApprovalVersion',
           'QmsApprovalStatus', 'QmsApprovalRequestComment', 'QmsApprovalComment', 'QmsApprovalDecidedOn',
           'QmsApprovalRequester/Id', 'QmsApprovalRequester/Title', 'QmsApprovalRequester/EMail',
           'QmsApprovalApprovers/Id', 'QmsApprovalApprovers/Title', 'QmsApprovalApprovers/EMail',
           'QmsApprovalDecidedBy/Id', 'QmsApprovalDecidedBy/Title', 'QmsApprovalDecidedBy/EMail')
         .expand('QmsApprovalRequester', 'QmsApprovalApprovers', 'QmsApprovalDecidedBy')
-        .orderBy('Id', false)
-        .top(5000)();
+        .orderBy('Id', false));
       return items.map(i => ({
         id: i.Id,
         title: i.Title,
-        target: i.QmsApprovalTarget,
+        target: parseApprovalTarget(i.QmsApprovalTarget),
         itemId: i.QmsApprovalItemId,
         itemUrl: i.QmsApprovalItemUrl || undefined,
         version: i.QmsApprovalVersion || undefined,
-        status: i.QmsApprovalStatus,
+        status: parseApprovalStatus(i.QmsApprovalStatus),
         requester: toPerson(i.QmsApprovalRequester),
         approvers: ((i.QmsApprovalApprovers || []) as RawItem[]).map(toPerson).filter(isDefined),
         requestComment: i.QmsApprovalRequestComment || undefined,
@@ -275,10 +312,9 @@ export class QmsService {
 
   public getAcks(force?: boolean): Promise<IQmsAck[]> {
     return this._cached('acks', force, async () => {
-      const items: RawItem[] = await this._sp.web.getList(this.listUrl('acks')).items
+      const items: RawItem[] = await getAllItems(this._sp.web.getList(this.listUrl('acks')).items
         .select('Id', 'QmsAckDocId', 'QmsAckVersion', 'QmsAckDate', 'QmsAckUser/Id', 'QmsAckUser/Title', 'QmsAckUser/EMail')
-        .expand('QmsAckUser')
-        .top(5000)();
+        .expand('QmsAckUser'));
       return items.map(i => ({
         id: i.Id, docId: i.QmsAckDocId, version: i.QmsAckVersion || '', user: toPerson(i.QmsAckUser), date: toDate(i.QmsAckDate)
       }));
@@ -306,29 +342,71 @@ export class QmsService {
   /** Generische Abfrage eines Registers (Felder/Expands vom Aufrufer). */
   public getRegisterItems(key: QmsListKey, select: string[], expand: string[], force?: boolean): Promise<RawItem[]> {
     return this._cached(`register:${key}`, force, () =>
-      this._sp.web.getList(this.listUrl(key)).items.select(...select).expand(...expand).top(5000)());
+      getAllItems(this._sp.web.getList(this.listUrl(key)).items.select(...select).expand(...expand)));
   }
 
-  /** Versand über Microsoft Graph (/me/sendMail). Liefert false, wenn die Berechtigung fehlt. */
-  public async sendMail(to: string[], subject: string, html: string): Promise<boolean> {
-    const recipients: string[] = to.filter((v, i, a) => !!v && a.indexOf(v) === i);
-    if (recipients.length === 0) {
-      return true;
+  // --- Konfiguration und Backend ----------------------------------------------
+
+  public get configFileUrl(): string {
+    return `${this.webServerRelativeUrl.replace(/\/$/, '')}/SiteAssets/${QMS_CONFIG_FILE_NAME}`;
+  }
+
+  /** Site-Konfiguration; ohne Datei: leeres Objekt (= einfacher Modus ohne Backend). */
+  public getConfig(force?: boolean): Promise<IQmsConfig> {
+    return this._cached('config', force, async () => {
+      try {
+        const json: unknown = await this._sp.web.getFileByServerRelativePath(this.configFileUrl).getJSON();
+        return parseConfig(json);
+      } catch {
+        return {};
+      }
+    });
+  }
+
+  public async saveConfig(config: IQmsConfig): Promise<void> {
+    const assets = await this._sp.web.lists.ensureSiteAssetsLibrary();
+    await assets.rootFolder.files.addUsingPath(QMS_CONFIG_FILE_NAME, JSON.stringify(parseConfig(config), undefined, 2), { Overwrite: true });
+    this.invalidate('config');
+  }
+
+  /** Ist ein Backend (Azure Function) konfiguriert? Dann laufen Freigaben serverseitig. */
+  public async hasBackend(): Promise<boolean> {
+    const config: IQmsConfig = await this.getConfig();
+    return !!config.backend;
+  }
+
+  /**
+   * Aufruf des QMS-Backends mit dem Entra-Token der angemeldeten Person (AadHttpClient).
+   * Fehler des Backends kommen als { error: code, params } und werden als Workflow-Fehler weitergegeben.
+   */
+  public async callBackend<T>(path: string, body: unknown): Promise<T> {
+    const config: IQmsConfig = await this.getConfig();
+    if (!config.backend) {
+      throw workflowError('backendUnavailable', { detail: 'not configured' });
     }
+    let response: HttpClientResponse;
     try {
-      const client: MSGraphClientV3 = await this._context.msGraphClientFactory.getClient('3');
-      await client.api('/me/sendMail').post({
-        message: {
-          subject,
-          body: { contentType: 'HTML', content: html },
-          toRecipients: recipients.map(address => ({ emailAddress: { address } }))
-        },
-        saveToSentItems: true
+      const client: AadHttpClient = await this._context.aadHttpClientFactory.getClient(config.backend.resource);
+      response = await client.post(`${config.backend.url.replace(/\/+$/, '')}/${path}`, AadHttpClient.configurations.v1, {
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ siteUrl: this.webAbsoluteUrl, ...(body as object) })
       });
-      return true;
-    } catch {
-      return false;
+    } catch (e) {
+      throw workflowError('backendUnavailable', { detail: (e as Error).message || String(e) });
     }
+    let json: RawItem = {};
+    try {
+      json = await response.json();
+    } catch {
+      // leere Antwort
+    }
+    if (!response.ok) {
+      if (json && typeof json.error === 'string') {
+        throw workflowError(json.error as QmsWorkflowErrorCode, json.params || {}, json.message);
+      }
+      throw workflowError('backendUnavailable', { detail: `HTTP ${response.status}` });
+    }
+    return json as T;
   }
 
   public absoluteUrl(serverRelativeUrl: string): string {
@@ -365,10 +443,9 @@ export class QmsService {
   // ---------------------------------------------------------------------------
 
   private async _getGroups(): Promise<IQmsProcessGroup[]> {
-    const items: RawItem[] = await this._sp.web.getList(this.listUrl('groups')).items
+    const items: RawItem[] = await getAllItems(this._sp.web.getList(this.listUrl('groups')).items
       .select('Id', 'Title', 'QmsCategory', 'QmsGroupOrder', 'QmsGroupDescription', 'QmsGroupRole/Id', 'QmsGroupRole/Title')
-      .expand('QmsGroupRole')
-      .top(5000)();
+      .expand('QmsGroupRole'));
     return items.map(i => ({
       id: i.Id,
       title: i.Title,
@@ -388,10 +465,10 @@ export class QmsService {
     const expand: string[] = ['QmsProcessGroup', 'QmsParentProcess', 'QmsRole', 'QmsProcessOwner'];
     let items: RawItem[];
     try {
-      items = await list.items.select(...base.concat(['QmsReviewInterval', 'QmsApprovedOn', 'QmsApprovedBy/Id', 'QmsApprovedBy/Title', 'QmsApprovedBy/EMail']))
-        .expand(...expand.concat(['QmsApprovedBy'])).top(5000)();
+      items = await getAllItems(list.items.select(...base.concat(['QmsReviewInterval', 'QmsApprovedOn', 'QmsApprovedBy/Id', 'QmsApprovedBy/Title', 'QmsApprovedBy/EMail']))
+        .expand(...expand.concat(['QmsApprovedBy'])));
     } catch {
-      items = await list.items.select(...base).expand(...expand).top(5000)();
+      items = await getAllItems(list.items.select(...base).expand(...expand));
     }
     return items.map(i => ({
       id: i.Id,
@@ -403,7 +480,7 @@ export class QmsService {
       role: toLookup(i.QmsRole),
       owner: toPerson(i.QmsProcessOwner),
       order: typeof i.QmsProcessOrder === 'number' ? i.QmsProcessOrder : 9999,
-      status: i.QmsStatus || undefined,
+      status: parseProcessStatus(i.QmsStatus),
       version: i.QmsVersion || undefined,
       validFrom: toDate(i.QmsValidFrom),
       nextReview: toDate(i.QmsNextReview),
@@ -490,18 +567,6 @@ function isDefined<T>(value: T | undefined): value is T {
   return value !== undefined;
 }
 
-export function toLookup(value: RawItem | undefined): IQmsLookup | undefined {
-  return value && value.Id ? { id: value.Id, title: value.Title } : undefined;
-}
-
-export function toPerson(value: RawItem | undefined): IQmsPerson | undefined {
-  return value && value.Id ? { id: value.Id, title: value.Title, email: value.EMail || undefined } : undefined;
-}
-
-export function toDate(value: string | undefined): Date | undefined {
-  return value ? new Date(value) : undefined;
-}
-
 function categoryKeyOf(value: unknown): string | undefined {
   if (!value) {
     return undefined;
@@ -548,4 +613,12 @@ function toDocument(i: RawItem): IQmsDocument {
     requiresAck: i.QmsRequiresAck === true,
     checkedOutBy: toPerson(i.CheckoutUser)
   };
+}
+
+function parseConfig(value: unknown): IQmsConfig {
+  const raw: RawItem = value && typeof value === 'object' ? value as RawItem : {};
+  const backend: RawItem | undefined = raw.backend && typeof raw.backend === 'object' ? raw.backend : undefined;
+  const url: string = backend && typeof backend.url === 'string' ? backend.url.trim() : '';
+  const resource: string = backend && typeof backend.resource === 'string' ? backend.resource.trim() : '';
+  return url && resource && /^https:\/\//i.test(url) ? { backend: { url, resource } } : {};
 }

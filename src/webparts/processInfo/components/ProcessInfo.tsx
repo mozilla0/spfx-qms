@@ -2,7 +2,7 @@ import * as React from 'react';
 import { QmsService } from '../../../common/QmsService';
 import { IQmsCategory, IQmsLandscape, IQmsRole } from '../../../common/models';
 import {
-  formatDate, QmsButton, QmsCard, QmsChip, QmsError, QmsMeta, QmsPerson, QmsSkeleton, statusTone, useAsync
+  formatDate, QmsButton, QmsCard, QmsChip, QmsError, QmsMeta, QmsPerson, QmsSkeleton, processStatusLabel, statusTone, useAsync
 } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import { QmsNoProcess } from '../../../common/ui/QmsNoProcess';
@@ -66,7 +66,7 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
       title={process.title}
       subtitle={breadcrumb}
       actions={<>
-        {process.status && <QmsChip tone={statusTone(process.status)} dot>{process.status}</QmsChip>}
+        {process.status && <QmsChip tone={statusTone(process.status)} dot>{processStatusLabel(process.status)}</QmsChip>}
         {process.version && <QmsChip>{strings.InfoVersionShort} {process.version}</QmsChip>}
         <QmsButton variant="subtle" icon="edit" onClick={() => setEditing(true)}>{strings.Edit}</QmsButton>
       </>}

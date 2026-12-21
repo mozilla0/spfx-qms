@@ -2,6 +2,8 @@ import * as React from 'react';
 import styles from './Qms.module.scss';
 import { QmsIcon, QmsIconName } from './QmsIcon';
 import { IQmsPerson, QmsModerationStatus } from '../models';
+import { ApprovalStatusCode, ApprovalTargetCode, ProcessStatusCode } from '../core/status';
+import { isWorkflowError, QmsWorkflowErrorCode } from '../core/workflowRules';
 import * as strings from 'QmsStrings';
 
 const css: Record<string, string> = styles as unknown as Record<string, string>;
@@ -50,14 +52,43 @@ export const QmsChip: React.FC<{ tone?: QmsTone; dot?: boolean; title?: string; 
     </span>
   );
 
-export function statusTone(status?: string): QmsTone {
-  switch ((status || '').toLowerCase()) {
-    case 'freigegeben': return 'success';
-    case 'in prüfung': return 'warning';
-    case 'archiviert': return 'neutral';
-    case 'entwurf': return 'info';
+export function statusTone(status?: ProcessStatusCode): QmsTone {
+  switch (status) {
+    case 'approved': return 'success';
+    case 'review': return 'warning';
+    case 'archived': return 'neutral';
+    case 'draft': return 'info';
     default: return 'neutral';
   }
+}
+
+/** Anzeigetext eines Prozessstatus (gespeichert wird nur der Code). */
+export function processStatusLabel(status?: ProcessStatusCode): string {
+  switch (status) {
+    case 'draft': return strings.StatusDraft;
+    case 'review': return strings.StatusReview;
+    case 'approved': return strings.StatusApproved;
+    case 'archived': return strings.StatusArchived;
+    default: return '';
+  }
+}
+
+export const APPROVAL_TONES: Record<ApprovalStatusCode, QmsTone> = {
+  pending: 'warning', approved: 'success', rejected: 'danger', withdrawn: 'neutral'
+};
+
+export function approvalStatusLabel(status?: ApprovalStatusCode): string {
+  switch (status) {
+    case 'pending': return strings.ApprovalStatusPending;
+    case 'approved': return strings.ApprovalStatusApproved;
+    case 'rejected': return strings.ApprovalStatusRejected;
+    case 'withdrawn': return strings.ApprovalStatusWithdrawn;
+    default: return '';
+  }
+}
+
+export function approvalTargetLabel(target?: ApprovalTargetCode): string {
+  return target === 'document' ? strings.TargetDocument : target === 'process' ? strings.TargetProcess : '';
 }
 
 export function moderationInfo(status?: QmsModerationStatus): { label: string; tone: QmsTone } | undefined {
@@ -179,6 +210,15 @@ export function errorMessage(error: unknown): string {
   if (e.isHttpRequestError && e.response && e.status === 404) {
     return strings.ErrorListMissing;
   }
+  if (isWorkflowError(e)) {
+    return workflowErrorText(e.code, e.params);
+  }
+  if (e.message === 'invalidSvg') {
+    return strings.ErrorInvalidSvg;
+  }
+  if (e.message === 'noSvgRoot') {
+    return strings.ErrorNoSvgRoot;
+  }
   return e.message ? String(e.message) : String(error);
 }
 
@@ -222,3 +262,30 @@ export function useAsync<T>(factory: () => Promise<T>, deps: React.DependencyLis
 }
 
 export { styles as qmsStyles };
+
+/** Text zu einem Fehlercode des Workflows bzw. Backends. */
+export function workflowErrorText(code: QmsWorkflowErrorCode, params?: Record<string, string>): string {
+  const p: Record<string, string> = params || {};
+  const texts: Record<QmsWorkflowErrorCode, string> = {
+    alreadyPending: strings.ErrAlreadyPending,
+    checkedOut: strings.ErrCheckedOut.replace('{0}', p.name || ''),
+    noApprovers: strings.ErrNoApprovers,
+    notPending: strings.ErrNotPending,
+    ownRequest: strings.ErrOwnRequest,
+    notApprover: strings.ErrNotApprover,
+    commentRequired: strings.ErrCommentRequired,
+    notRequester: strings.ErrNotRequester,
+    noEditPermission: strings.ErrNoEditPermission,
+    notFound: strings.ErrNotFound,
+    notReleased: strings.ErrNotReleased,
+    ackNotRequired: strings.ErrAckNotRequired,
+    moderationFailed: strings.ErrModerationFailed.replace('{0}', p.detail || ''),
+    conflict: strings.ErrConflict,
+    unauthorized: strings.ErrUnauthorized,
+    forbidden: strings.ErrForbidden,
+    invalidRequest: strings.ErrInvalidRequest,
+    backendUnavailable: strings.ErrBackendUnavailable.replace('{0}', p.detail || ''),
+    internal: strings.ErrInternal
+  };
+  return texts[code] || code;
+}

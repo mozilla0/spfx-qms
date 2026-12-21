@@ -1,7 +1,7 @@
 import * as React from 'react';
 import '@pnp/sp/profiles';
 import '@pnp/sp/site-users/web';
-import { QmsService, RawItem } from '../QmsService';
+import { getAllItems, QmsService, RawItem } from '../QmsService';
 import { getListDef, IQmsFieldDef, IQmsListDef, QmsListKey } from '../qmsSchema';
 import { getRegister, riskLevel, riskScore } from '../registers';
 import { cx, errorMessage, qmsStyles as qms, QmsButton, QmsChip, QmsSkeleton } from './components';
@@ -124,8 +124,9 @@ export const RecordForm: React.FC<IRecordFormProps> = ({ service, listKey, itemI
   React.useEffect(() => {
     let alive: boolean = true;
     const lookupFields: IQmsFieldDef[] = fields.filter(f => (f.kind === 'Lookup' || f.kind === 'LookupMulti') && f.lookupList);
-    Promise.all(lookupFields.map(f => service.sp.web.getList(service.listUrl(f.lookupList!)).items.select('Id', 'Title').orderBy('Title').top(1000)()
-      .then((items: RawItem[]) => [f.name, items.map(i => ({ id: i.Id, title: i.Title || `#${i.Id}` }))] as [string, IRef[]])
+    Promise.all(lookupFields.map(f => getAllItems(service.sp.web.getList(service.listUrl(f.lookupList!)).items.select('Id', 'Title'))
+      .then((items: RawItem[]) => [f.name, items.map(i => ({ id: i.Id, title: i.Title || `#${i.Id}` }))
+        .sort((a, b) => a.title.localeCompare(b.title, 'de'))] as [string, IRef[]])
       .catch(() => [f.name, []] as [string, IRef[]])))
       .then(pairs => { if (alive) { const o: Record<string, IRef[]> = {}; pairs.forEach(([k, v]) => { o[k] = v; }); setLookups(o); } })
       .catch(() => undefined);

@@ -15,6 +15,12 @@
   - «QMS Lesebestätigungen»: Mitglieder und Besucher dürfen nur hinzufügen.
   Vor jeder Änderung wird der Ist-Zustand als CSV exportiert (Kontrolle und Rollback).
 
+  Mit -BackendMode (empfohlen ab v3, wenn das QMS-Backend/Azure Function eingerichtet ist):
+  - «QMS Freigaben» und «QMS Lesebestätigungen»: Mitglieder, Besucher und Genehmigende nur Lesen –
+    geschrieben wird ausschliesslich vom Backend (App-Berechtigung Sites.Selected).
+  - «QMS Prozessdokumente»: niemand ausser Besitzern hat «Elemente genehmigen»; die Genehmigenden
+    erhalten «QMS Hinzufügen und Bearbeiten». Die Inhaltsgenehmigung setzt nur das Backend.
+
   Besitzer behalten Vollzugriff und können technisch immer genehmigen und löschen – Besitzer daher klein halten.
 
   Benötigte Rechte: Websitesammlungsadministrator/-besitzer der QMS-Site.
@@ -26,8 +32,14 @@
 .PARAMETER PruneApprovers
   Entfernt aus «QMS Genehmigende» alle, die keine Rolleninhaber sind (nur zusammen mit -SyncRoleOwners).
 
+.PARAMETER BackendMode
+  Berechtigungen für den Betrieb mit QMS-Backend: Protokolle für Benutzer nur lesbar, Genehmigen nur durch das Backend.
+
 .EXAMPLE
   ./Set-QmsPermissions.ps1 -SiteUrl https://<tenant>.sharepoint.com/sites/qms -ClientId <app-id> -Interactive -SyncRoleOwners -WhatIf
+
+.EXAMPLE
+  ./Set-QmsPermissions.ps1 -SiteUrl https://<tenant>.sharepoint.com/sites/qms -ClientId <app-id> -Interactive -BackendMode -WhatIf
 
 .EXAMPLE
   ./Set-QmsPermissions.ps1 -SiteUrl https://<tenant>.sharepoint.com/sites/qms -ClientId <app-id> `
@@ -47,6 +59,7 @@ param(
     [string] $ApproverGroupName = 'QMS Genehmigende',
     [switch] $SyncRoleOwners,
     [switch] $PruneApprovers,
+    [switch] $BackendMode,
     [string] $ExportFolder = (Join-Path ([System.IO.Path]::GetTempPath()) 'qms-permissions'),
     [string] $LogPath = (Join-Path ([System.IO.Path]::GetTempPath()) "qms-permissions-$(Get-Date -Format 'yyyyMMdd-HHmmss').log")
 )
@@ -226,16 +239,24 @@ try {
         Write-Log "Rolleninhaber gefunden: $($roleOwners.Count)"
     }
 
-    # 5) Prozessdokumente: «Elemente genehmigen» nur für die Genehmigenden
+    $readerRole = (Get-PnPRoleDefinition | Where-Object { $_.RoleTypeKind -eq 'Reader' } | Select-Object -First 1).Name
+    if ($BackendMode) { Write-Log 'Backend-Modus: Protokolle nur lesbar, Genehmigen nur durch das Backend' }
+
+    # 5) Prozessdokumente: «Elemente genehmigen» nur für die Genehmigenden (Backend-Modus: für niemanden ausser Besitzern)
     Confirm-UniquePermissions $docList
-    Set-GroupRolesOnList $docList $ApproverGroupName @('QMS Genehmigen')
+    if ($BackendMode) {
+        Set-GroupRolesOnList $docList $ApproverGroupName @('QMS Hinzufügen und Bearbeiten')
+    } else {
+        Set-GroupRolesOnList $docList $ApproverGroupName @('QMS Genehmigen')
+    }
     # Warnung: andere Prinzipale mit Genehmigungsrecht (ausser Besitzern)
     try {
         $approveRoles = @(Get-PnPRoleDefinition | Where-Object {
                 Get-PnPProperty -ClientObject $_ -Property BasePermissions | Out-Null
                 $_.BasePermissions.Has([Microsoft.SharePoint.Client.PermissionKind]::ApproveItems)
             } | ForEach-Object Name)
-        Get-ListAssignments $docList | Where-Object { $_.Prinzipal -notin @($owners.Title, $ApproverGroupName) } | ForEach-Object {
+        $allowedApprovers = if ($BackendMode) { @($owners.Title) } else { @($owners.Title, $ApproverGroupName) }
+        Get-ListAssignments $docList | Where-Object { $_.Prinzipal -notin $allowedApprovers } | ForEach-Object {
             $hit = @($_.Stufen -split '; ' | Where-Object { $approveRoles -contains $_ })
             if ($hit) { Write-Log "Achtung: «$($_.Prinzipal)» kann Dokumente genehmigen ($($hit -join ', ')) – Vier-Augen-Prinzip prüfen" 'WARN' }
         }
@@ -243,15 +264,18 @@ try {
         Write-Log "Prüfung der Genehmigungsrechte übersprungen: $($_.Exception.Message)" 'WARN'
     }
 
-    # 6) Freigabeprotokoll: hinzufügen und bearbeiten, nicht löschen
+    # 6) Freigabeprotokoll: hinzufügen und bearbeiten, nicht löschen (Backend-Modus: nur lesen)
     Confirm-UniquePermissions $approvalList
-    Set-GroupRolesOnList $approvalList $members.Title @('QMS Hinzufügen und Bearbeiten')
-    Set-GroupRolesOnList $approvalList $ApproverGroupName @('QMS Hinzufügen und Bearbeiten')
+    $approvalRole = if ($BackendMode) { $readerRole } else { 'QMS Hinzufügen und Bearbeiten' }
+    Set-GroupRolesOnList $approvalList $members.Title @($approvalRole)
+    Set-GroupRolesOnList $approvalList $ApproverGroupName @($approvalRole)
+    if ($visitors -and $BackendMode) { Set-GroupRolesOnList $approvalList $visitors.Title @($readerRole) }
 
-    # 7) Lesebestätigungen: nur hinzufügen (auch Besucher müssen bestätigen können)
+    # 7) Lesebestätigungen: nur hinzufügen, auch Besucher (Backend-Modus: nur lesen)
     Confirm-UniquePermissions $ackList
-    Set-GroupRolesOnList $ackList $members.Title @('QMS Nur hinzufügen')
-    if ($visitors) { Set-GroupRolesOnList $ackList $visitors.Title @('QMS Nur hinzufügen') }
+    $ackRole = if ($BackendMode) { $readerRole } else { 'QMS Nur hinzufügen' }
+    Set-GroupRolesOnList $ackList $members.Title @($ackRole)
+    if ($visitors) { Set-GroupRolesOnList $ackList $visitors.Title @($ackRole) }
 
     if (-not $WhatIfPreference) {
         $after = Join-Path $ExportFolder "qms-berechtigungen-nachher-$stamp.csv"

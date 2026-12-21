@@ -8,6 +8,7 @@ import { QmsService } from './QmsService';
 import {
   IQmsFieldDef,
   IQmsListDef,
+  getListDef,
   QMS_CATEGORY_NOTE_FIELD,
   QMS_DEFAULT_CATEGORIES,
   QMS_LISTS,
@@ -22,6 +23,14 @@ import { demoManifestUrl } from './demo/demoManifest';
 import { SOA_CONTROLS } from './soaControls';
 import '@pnp/sp/batching';
 import '@pnp/sp/navigation';
+import { getAllItems, RawItem } from './QmsService';
+import { isLegacyValue, parseApprovalStatus, parseApprovalTarget, parseProcessStatus } from './core/status';
+import * as strings from 'QmsStrings';
+
+/** Platzhalter {0}, {1} … ersetzen. */
+function fmt(template: string, ...args: string[]): string {
+  return args.reduce((text, arg, i) => text.split(`{${i}}`).join(arg), template);
+}
 
 export type QmsCategoryMode = 'taxonomy' | 'choice';
 
@@ -45,6 +54,9 @@ export interface IQmsListStatus {
 
 export type QmsLogLevel = 'info' | 'success' | 'warning' | 'error';
 export type QmsLogger = (message: string, level?: QmsLogLevel) => void;
+
+/** Auswahlspalten, deren Werte ab v3 als Codes gespeichert werden. */
+const CODE_FIELDS: string[] = ['QmsStatus', 'QmsApprovalStatus', 'QmsApprovalTarget'];
 
 /** AddFieldOptions (SP.AddFieldOptions) */
 const ADD_TO_ALL_CT: number = 4;
@@ -100,7 +112,7 @@ export class QmsProvisioner {
   public async provision(options: IQmsProvisionOptions, log: QmsLogger): Promise<void> {
     let taxonomy: { sspId: string; termSetId: string } | undefined;
     if (options.categoryMode === 'taxonomy') {
-      log('Managed Metadata: Term Set wird geprüft …');
+      log(strings.ProvTermSetCheck);
       taxonomy = await this._ensureTermSet(options, log);
     }
 
@@ -114,8 +126,9 @@ export class QmsProvisioner {
       }
     }
     await this._ensureSoaControls(log);
+    await this._migrateStatusCodes(log);
     QmsService.clearCache();
-    log('Einrichtung abgeschlossen.', 'success');
+    log(strings.ProvDone, 'success');
   }
 
   /** Legt den Demodatensatz an (Code wird erst bei Bedarf nachgeladen). */
@@ -150,7 +163,7 @@ export class QmsProvisioner {
     const findDef = (id: string): IClientsidePageComponent => {
       const def: IClientsidePageComponent | undefined = defs.filter(d => d.Id.replace(/[{}]/g, '').toLowerCase() === id)[0];
       if (!def) {
-        throw new Error('Die QMS-Webparts sind auf dieser Site nicht verfügbar. Bitte die App zuerst zur Site hinzufügen.');
+        throw new Error(strings.ProvWebpartsMissing);
       }
       return def;
     };
@@ -163,7 +176,7 @@ export class QmsProvisioner {
       sp.web.getFileByServerRelativePath(`${pagesUrl}/${name}`).exists();
 
     if (await exists('Prozess.aspx')) {
-      log('Seite «Prozess.aspx» existiert bereits – unverändert.', 'warning');
+      log(fmt(strings.ProvPageExists, 'Prozess.aspx'), 'warning');
     } else {
       const page: IClientsidePage = await CreateClientsidePage(sp.web, 'Prozess', 'Prozess', 'Home');
       page.addSection().addControl(part(QMS_WEBPART_IDS.processInfo, { mapPageUrl: mapPageAbs }));
@@ -172,35 +185,35 @@ export class QmsProvisioner {
       bottom.addColumn(6).addControl(part(QMS_WEBPART_IDS.subProcesses, { title: 'Sub-Prozesse', processPageUrl: processPageAbs }));
       bottom.addColumn(6).addControl(part(QMS_WEBPART_IDS.processDocuments, { title: 'Prozessdokumente', hideDiagrams: true }));
       await page.save(true);
-      log('Seite «Prozess.aspx» erstellt und veröffentlicht.', 'success');
+      log(fmt(strings.ProvPageCreated, 'Prozess.aspx'), 'success');
     }
 
     if (await exists('Prozesslandkarte.aspx')) {
-      log('Seite «Prozesslandkarte.aspx» existiert bereits – unverändert.', 'warning');
+      log(fmt(strings.ProvPageExists, 'Prozesslandkarte.aspx'), 'warning');
     } else {
       const page: IClientsidePage = await CreateClientsidePage(sp.web, 'Prozesslandkarte', 'Prozesslandkarte', 'Home');
       page.addSection().addControl(part(QMS_WEBPART_IDS.processMap, { title: 'Prozesslandkarte', processPageUrl: processPageAbs }));
       await page.save(true);
-      log('Seite «Prozesslandkarte.aspx» erstellt und veröffentlicht.', 'success');
+      log(fmt(strings.ProvPageCreated, 'Prozesslandkarte.aspx'), 'success');
     }
     const cockpitPageAbs: string = `${this._svc.webAbsoluteUrl}/SitePages/Cockpit.aspx`;
     const registerPageAbs: string = `${this._svc.webAbsoluteUrl}/SitePages/Register.aspx`;
     if (await exists('Cockpit.aspx')) {
-      log('Seite «Cockpit.aspx» existiert bereits – unverändert.', 'warning');
+      log(fmt(strings.ProvPageExists, 'Cockpit.aspx'), 'warning');
     } else {
       const page: IClientsidePage = await CreateClientsidePage(sp.web, 'Cockpit', 'Cockpit', 'Home');
       page.addSection().addControl(part(QMS_WEBPART_IDS.cockpit, { title: 'QMS Cockpit', horizonDays: 30, registerPageUrl: registerPageAbs, processPageUrl: processPageAbs }));
       page.addSection().addControl(part(QMS_WEBPART_IDS.tasks, { title: 'Meine Aufgaben', horizonDays: 30, processPageUrl: processPageAbs }));
       await page.save(true);
-      log('Seite «Cockpit.aspx» (Kennzahlen und Meine Aufgaben) erstellt und veröffentlicht.', 'success');
+      log(fmt(strings.ProvPageCreated, 'Cockpit.aspx'), 'success');
     }
     if (await exists('Register.aspx')) {
-      log('Seite «Register.aspx» existiert bereits – unverändert.', 'warning');
+      log(fmt(strings.ProvPageExists, 'Register.aspx'), 'warning');
     } else {
       const page: IClientsidePage = await CreateClientsidePage(sp.web, 'Register', 'Register', 'Home');
       page.addSection().addControl(part(QMS_WEBPART_IDS.register, { title: 'ISMS-Register', register: 'all' }));
       await page.save(true);
-      log('Seite «Register.aspx» (alle ISMS-Register) erstellt und veröffentlicht.', 'success');
+      log(fmt(strings.ProvPageCreated, 'Register.aspx'), 'success');
     }
     await this._ensureNavigation([
       ['Prozesslandkarte', mapPageAbs], ['Cockpit', cockpitPageAbs], ['Register', registerPageAbs]
@@ -219,11 +232,51 @@ export class QmsProvisioner {
         const path: string = new URL(url).pathname.toLowerCase();
         if (!existing.some(n => (n.Url || '').toLowerCase().indexOf(path) >= 0)) {
           await nav.add(title, url);
-          log(`Navigation: «${title}» ergänzt.`, 'success');
+          log(fmt(strings.ProvNavAdded, title), 'success');
         }
       }
     } catch {
-      log('Navigation konnte nicht ergänzt werden (z. B. Hub-Navigation). Links bitte manuell setzen.', 'warning');
+      log(strings.ProvNavFailed, 'warning');
+    }
+  }
+
+  /**
+   * Stellt gespeicherte Workflow-Status von den alten deutschen Texten auf Codes um (v2 → v3).
+   * Ohne neue Version (ValidateUpdateListItem mit bNewDocumentUpdate), damit der Versionsverlauf
+   * des Freigabeprotokolls nicht durch die Migration überlagert wird.
+   */
+  private async _migrateStatusCodes(log: QmsLogger): Promise<void> {
+    const jobs: { key: QmsListKey; fields: [string, (v: unknown) => string | undefined][] }[] = [
+      { key: 'processes', fields: [['QmsStatus', parseProcessStatus]] },
+      { key: 'approvals', fields: [['QmsApprovalStatus', parseApprovalStatus], ['QmsApprovalTarget', parseApprovalTarget]] }
+    ];
+    for (const job of jobs) {
+      const list: IList = this._svc.sp.web.getList(this._svc.listUrl(job.key));
+      const items: RawItem[] = await getAllItems(list.items.select('Id', ...job.fields.map(f => f[0])));
+      let migrated: number = 0;
+      for (const item of items) {
+        const values: { FieldName: string; FieldValue: string }[] = [];
+        job.fields.forEach(([name, parse]) => {
+          const code: string | undefined = isLegacyValue(item[name]) ? parse(item[name]) : undefined;
+          if (code) {
+            values.push({ FieldName: name, FieldValue: code });
+          }
+        });
+        if (values.length === 0) {
+          continue;
+        }
+        const result: { HasException?: boolean; ErrorMessage?: string }[] =
+          await list.items.getById(item.Id).validateUpdateListItem(values, true);
+        const failed = result.filter(r => r.HasException)[0];
+        if (failed) {
+          log(fmt(strings.ProvMigrateFailed, String(item.Id), failed.ErrorMessage || ''), 'warning');
+        } else {
+          migrated++;
+        }
+      }
+      if (migrated > 0) {
+        log(fmt(strings.ProvMigrated, String(migrated), getListDef(job.key).title), 'success');
+      }
     }
   }
 
@@ -244,7 +297,7 @@ export class QmsProvisioner {
       });
       await execute();
     }
-    log(`Anwendbarkeitserklärung mit ${SOA_CONTROLS.length} Massnahmen aus Anhang A angelegt.`, 'success');
+    log(fmt(strings.ProvSoaCreated, String(SOA_CONTROLS.length)), 'success');
   }
 
   private async _ensureList(def: IQmsListDef, log: QmsLogger): Promise<IList> {
@@ -253,13 +306,13 @@ export class QmsProvisioner {
     let list: IList = sp.web.getList(url);
     try {
       await list.select('Id')();
-      log(`Liste «${def.title}» vorhanden.`);
+      log(fmt(strings.ProvListExists, def.title));
     } catch {
       // Mit dem URL-Namen erstellen (bestimmt die URL), danach den Anzeigenamen setzen.
       await sp.web.lists.add(def.url, def.description, def.template, false);
       list = sp.web.getList(url);
       await list.update({ Title: def.title });
-      log(`Liste «${def.title}» erstellt.`, 'success');
+      log(fmt(strings.ProvListCreated, def.title), 'success');
     }
     if (def.enableApproval) {
       // Bibliothek: Haupt-/Nebenversionen, Inhaltsgenehmigung, Entwürfe nur für Genehmigende sichtbar
@@ -286,9 +339,9 @@ export class QmsProvisioner {
     taxonomy: { sspId: string; termSetId: string } | undefined,
     log: QmsLogger
   ): Promise<void> {
-    let existing: { Id: string; Required: boolean } | undefined;
+    let existing: { Id: string; Required: boolean; Indexed: boolean; TypeAsString: string } | undefined;
     try {
-      existing = await list.fields.getByInternalNameOrTitle(field.name).select('Id', 'Required')();
+      existing = await list.fields.getByInternalNameOrTitle(field.name).select('Id', 'Required', 'Indexed', 'TypeAsString')();
     } catch {
       // fehlt → anlegen
     }
@@ -296,7 +349,27 @@ export class QmsProvisioner {
       // Pflichtfeld-Status bei bestehenden Installationen nachführen (nur verschärfen, nie lockern)
       if (field.required && !existing.Required) {
         await list.fields.getById(existing.Id).update({ Required: true });
-        log(`Spalte «${field.displayName}» in «${listDef.title}» ist jetzt ein Pflichtfeld.`, 'success');
+        log(fmt(strings.ProvFieldRequired, field.displayName, listDef.title), 'success');
+      }
+      // Index für gefilterte Spalten (Listenschwellenwert 5000)
+      if (field.indexed && !existing.Indexed) {
+        try {
+          await list.fields.getById(existing.Id).update({ Indexed: true });
+          log(fmt(strings.ProvFieldIndexed, field.displayName, listDef.title), 'success');
+        } catch (e) {
+          log(fmt(strings.ProvFieldIndexFailed, field.displayName, listDef.title, (e as Error).message), 'warning');
+        }
+      }
+      // Auswahlwerte der Workflow-Status auf Codes umstellen (ab v3)
+      if (field.kind === 'Choice' && field.choices && CODE_FIELDS.indexOf(field.name) >= 0 && existing.TypeAsString === 'Choice') {
+        const current: { Choices: string[]; DefaultValue: string | null } =
+          await list.fields.getById(existing.Id).select('Choices', 'DefaultValue')();
+        const choices: string[] = current.Choices || [];
+        if (choices.length !== field.choices.length || field.choices.some(c => choices.indexOf(c) < 0) ||
+          (field.defaultValue && current.DefaultValue !== field.defaultValue)) {
+          await list.fields.getById(existing.Id).update({ Choices: field.choices, DefaultValue: field.defaultValue || null }, 'SP.FieldChoice');
+          log(fmt(strings.ProvChoicesCodes, field.displayName, listDef.title), 'success');
+        }
       }
       return;
     }
@@ -315,11 +388,11 @@ export class QmsProvisioner {
 
     const lookupId: string | undefined = field.lookupList ? listIds[field.lookupList] : undefined;
     if ((field.kind === 'Lookup' || field.kind === 'LookupMulti') && !lookupId) {
-      log(`Spalte «${field.displayName}»: Zielliste fehlt – übersprungen.`, 'warning');
+      log(fmt(strings.ProvFieldLookupMissing, field.displayName), 'warning');
       return;
     }
     await list.fields.createFieldAsXml({ SchemaXml: buildFieldXml(field, lookupId, taxonomy), Options: options });
-    log(`Spalte «${field.displayName}» in «${listDef.title}» erstellt.`, 'success');
+    log(fmt(strings.ProvFieldCreated, field.displayName, listDef.title), 'success');
   }
 
   private async _ensureTermSet(options: IQmsProvisionOptions, log: QmsLogger): Promise<{ sspId: string; termSetId: string }> {
@@ -335,10 +408,9 @@ export class QmsProvisioner {
         termSetId = givenId;
       } else if (await this._v21Exists(`termStore/groups/${givenId}`)) {
         group = await this._v21Get(`termStore/groups/${givenId}`);
-        log(`Die ID gehört zur Term-Gruppe «${group!.displayName}», nicht zu einem Term Set – das Term Set wird in dieser Gruppe gesucht bzw. erstellt.`, 'warning');
+        log(fmt(strings.ProvTermGroupId, group!.displayName || ''), 'warning');
       } else {
-        throw new Error(`Weder ein Term Set noch eine Term-Gruppe mit der ID ${givenId} gefunden. ` +
-          'Im Admin Center unter Terminologiespeicher das Term Set anklicken und dessen «Eindeutiger Bezeichner» kopieren – oder das Feld leer lassen.');
+        throw new Error(fmt(strings.ProvTermIdUnknown, givenId));
       }
     }
     if (!termSetId) {
@@ -349,8 +421,8 @@ export class QmsProvisioner {
         group = groups.value.filter(g => g.displayName === groupName)[0];
       }
       if (!group) {
-        group = await this._v21Post('termStore/groups', { displayName: groupName }, 'Term-Gruppe erstellen (nur Term-Store-Admins)');
-        log(`Term-Gruppe «${groupName}» erstellt.`, 'success');
+        group = await this._v21Post('termStore/groups', { displayName: groupName }, strings.ProvStepCreateGroup);
+        log(fmt(strings.ProvTermGroupCreated, groupName), 'success');
       }
       const sets: { value: { id: string; localizedNames: { name: string }[] }[] } =
         await this._v21Get(`termStore/groups/${group!.id}/sets`);
@@ -359,10 +431,10 @@ export class QmsProvisioner {
         set = await this._v21Post('termStore/sets', {
           parentGroup: { id: group!.id },
           localizedNames: [{ languageTag: lang, name: setName }]
-        }, `Term Set in der Gruppe «${group!.displayName || groupName}» erstellen (Term-Store-Admin, Gruppenleiter oder Mitwirkende)`);
-        log(`Term Set «${setName}» erstellt.`, 'success');
+        }, fmt(strings.ProvStepCreateSet, group!.displayName || groupName));
+        log(fmt(strings.ProvTermSetCreated, setName), 'success');
       } else {
-        log(`Term Set «${setName}» gefunden.`);
+        log(fmt(strings.ProvTermSetFound, setName));
       }
       termSetId = set!.id;
     }
@@ -381,10 +453,10 @@ export class QmsProvisioner {
           { key: QMS_TERMPROP_ORDER, value: String(i + 1) },
           { key: QMS_TERMPROP_STYLE, value: cat.style }
         ]
-      }, 'Begriffe im Term Set erstellen');
-      log(`Term «${cat.label}» erstellt.`, 'success');
+      }, strings.ProvStepCreateTerms);
+      log(fmt(strings.ProvTermCreated, cat.label), 'success');
     }
-    log('Term Set bereit.', 'success');
+    log(strings.ProvTermSetReady, 'success');
     return { sspId: store.id, termSetId: termSetId! };
   }
 
@@ -419,10 +491,8 @@ export class QmsProvisioner {
       const text: string = await response.text();
       if (response.status === 401 || response.status === 403) {
         const pageUser: { loginName?: string; displayName?: string } | undefined = this._context.pageContext?.user;
-        const user: string = (pageUser && (pageUser.loginName || pageUser.displayName)) || 'unbekannt';
-        throw new Error(`Keine Berechtigung im Term Store${step ? ` beim Schritt «${step}»` : ''} (angemeldet als ${user}). ` +
-          'Dieses Konto als Term-Store-Admin oder in der Term-Gruppe als Gruppenleiter/Mitwirkende eintragen, ' +
-          'ein bestehendes Term Set (ID) angeben oder den Modus «Auswahlspalte» wählen.');
+        const user: string = (pageUser && (pageUser.loginName || pageUser.displayName)) || '?';
+        throw new Error(fmt(strings.ProvTermNoPermission, step || '–', user));
       }
       throw new Error(`Term Store (${path}): ${response.status} ${text.substring(0, 200)}`);
     }
@@ -447,6 +517,7 @@ export function buildFieldXml(
 ): string {
   const base: string = `ID="{${field.id}}" Name="${field.name}" StaticName="${field.name}" ` +
     `DisplayName="${xmlEscape(field.displayName)}" Required="${field.required ? 'TRUE' : 'FALSE'}" Group="QMS"` +
+    (field.indexed ? ' Indexed="TRUE"' : '') +
     (field.description ? ` Description="${xmlEscape(field.description)}"` : '');
   const def: string = field.defaultValue ? `<Default>${xmlEscape(field.defaultValue)}</Default>` : '';
   switch (field.kind) {
@@ -484,7 +555,7 @@ export function buildFieldXml(
       return `<Field Type="Choice" ${base} Format="Dropdown"><CHOICES>${QMS_DEFAULT_CATEGORIES
         .map(c => `<CHOICE>${xmlEscape(c.label)}</CHOICE>`).join('')}</CHOICES></Field>`;
     default:
-      throw new Error(`Unbekannter Feldtyp ${field.kind as string}`);
+      throw new Error(`Unknown field kind ${field.kind as string}`);
   }
 }
 

@@ -1,13 +1,73 @@
 /**
  * Sichere Aufbereitung von SVG-Dateien (BPMN-Exporte aus draw.io, Signavio, Visio, bpmn.io …).
- * Entfernt aktive Inhalte, bevor das SVG ins DOM eingefügt wird.
+ *
+ * Bereinigt wird mit DOMPurify (Positivliste für SVG, SVG-Filter und HTML in foreignObject),
+ * ergänzt um QMS-spezifische Regeln:
+ * - keine externen Ressourcen: `use`, `image`, `feImage` dürfen nur auf Anker (#id) oder eingebettete Bilder zeigen
+ * - `<style>` ohne `@import` und ohne externe `url(...)`
+ * - Links nur http(s), mailto und relative Ziele; immer neuer Tab mit `noopener`
+ * - keine Animationen (`animate`, `set` …), mit denen sich Attribute wie `href` nachträglich setzen lassen
  */
+import DOMPurify from 'dompurify';
 
-const BLOCKED_TAGS: string[] = ['script', 'iframe', 'object', 'embed', 'audio', 'video', 'meta', 'link', 'base', 'form', 'input', 'button', 'textarea'];
-const URL_ATTRS: string[] = ['href', 'xlink:href', 'src', 'action', 'formaction'];
+export interface ISanitizedSvg {
+  svg: SVGSVGElement;
+  width: number;
+  height: number;
+}
 
-const SCRIPT_URL: RegExp = /^(?:java|vb)script:/;
-const SCRIPT_URL_ANY: RegExp = /(?:java|vb)script:/;
+const FORBID_TAGS: string[] = ['script', 'iframe', 'object', 'embed', 'audio', 'video', 'meta', 'link', 'base', 'form', 'input',
+  'button', 'textarea', 'select', 'animate', 'animatemotion', 'animatetransform', 'animatecolor', 'set', 'discard', 'handler', 'listener'];
+const RESOURCE_TAGS: string[] = ['use', 'image', 'feimage', 'pattern', 'textpath', 'mpath', 'filter', 'lineargradient', 'radialgradient'];
+const SAFE_LINK: RegExp = /^(?:#|https?:|mailto:|\/(?!\/)|\.{0,2}\/|[^:]*$)/i;
+const EMBEDDED_IMAGE: RegExp = /^data:image\/(?:png|jpe?g|gif|webp|bmp);/i;
+const EXTERNAL_CSS: RegExp = /@import|url\(\s*['"]?\s*(?!#|data:image\/(?:png|jpe?g|gif|webp|bmp);)[^)]*\)/i;
+
+let purifier: ReturnType<typeof DOMPurify> | undefined;
+
+/** Eigene DOMPurify-Instanz, damit die Hooks keine anderen Komponenten beeinflussen. */
+function getPurifier(): ReturnType<typeof DOMPurify> {
+  if (purifier) {
+    return purifier;
+  }
+  const p: ReturnType<typeof DOMPurify> = DOMPurify(window);
+  p.addHook('uponSanitizeElement', (node: Node, data) => {
+    if (data.tagName === 'style' && EXTERNAL_CSS.test(node.textContent || '')) {
+      node.textContent = '';
+    }
+  });
+  p.addHook('uponSanitizeAttribute', (node: Element, data) => {
+    const name: string = data.attrName.toLowerCase();
+    const value: string = stripControl(data.attrValue || '');
+    if (name === 'style' && EXTERNAL_CSS.test(value)) {
+      data.keepAttr = false;
+      return;
+    }
+    if (name !== 'href' && name !== 'xlink:href' && name !== 'src') {
+      return;
+    }
+    const tag: string = node.nodeName.toLowerCase();
+    if (RESOURCE_TAGS.indexOf(tag) >= 0) {
+      // Ressourcen nur aus dem Diagramm selbst oder eingebettet – nie nachladen
+      data.keepAttr = value.charAt(0) === '#' || (tag !== 'use' && EMBEDDED_IMAGE.test(value));
+      if (data.keepAttr && EMBEDDED_IMAGE.test(value)) {
+        data.forceKeepAttr = true; // DOMPurify erlaubt data: sonst nur bei <img>
+      }
+      return;
+    }
+    if (!SAFE_LINK.test(value)) {
+      data.keepAttr = false;
+    }
+  });
+  p.addHook('afterSanitizeAttributes', (node: Element) => {
+    if (node.nodeName.toLowerCase() === 'a') {
+      node.setAttribute('target', '_blank');
+      node.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+  purifier = p;
+  return p;
+}
 
 /** Entfernt Leer- und Steuerzeichen (Umgehungen wie «java\tscript:»). */
 function stripControl(value: string): string {
@@ -20,47 +80,30 @@ function stripControl(value: string): string {
   return out;
 }
 
-export interface ISanitizedSvg {
-  svg: SVGSVGElement;
-  width: number;
-  height: number;
-}
-
 export function sanitizeSvg(text: string): ISanitizedSvg {
+  // 1. Gültigkeit als XML prüfen (klare Fehlermeldung statt leerem Bild)
   const doc: Document = new DOMParser().parseFromString(text, 'image/svg+xml');
   if (doc.getElementsByTagName('parsererror').length > 0) {
-    throw new Error('Die Datei ist kein gültiges SVG.');
+    throw new Error('invalidSvg');
   }
-  const root: Element = doc.documentElement;
-  if (root.nodeName.toLowerCase() !== 'svg') {
-    throw new Error('Die Datei enthält kein SVG-Wurzelelement.');
+  if (doc.documentElement.nodeName.toLowerCase() !== 'svg') {
+    throw new Error('noSvgRoot');
   }
 
-  BLOCKED_TAGS.forEach(tag => {
-    const nodes: Element[] = Array.prototype.slice.call(root.getElementsByTagName(tag));
-    nodes.forEach(n => n.parentNode && n.parentNode.removeChild(n));
-  });
-
-  const all: Element[] = [root].concat(Array.prototype.slice.call(root.getElementsByTagName('*')));
-  all.forEach(el => {
-    Array.prototype.slice.call(el.attributes).forEach((attr: Attr) => {
-      const name: string = attr.name.toLowerCase();
-      const value: string = stripControl(attr.value || '').toLowerCase();
-      if (name.indexOf('on') === 0) {
-        el.removeAttribute(attr.name);
-      } else if (URL_ATTRS.indexOf(name) >= 0 && (SCRIPT_URL.test(value) ||
-        (value.indexOf('data:') === 0 && value.indexOf('data:image/') !== 0))) {
-        el.removeAttribute(attr.name);
-      } else if (name === 'style' && (value.indexOf('expression(') >= 0 || SCRIPT_URL_ANY.test(value))) {
-        el.removeAttribute(attr.name);
-      }
-    });
-    // Externe Links in Diagrammen immer in neuem Tab öffnen.
-    if (el.nodeName.toLowerCase() === 'a') {
-      el.setAttribute('target', '_blank');
-      el.setAttribute('rel', 'noopener noreferrer');
-    }
-  });
+  // 2. Bereinigen (Positivliste) – Eingabe ist das serialisierte Wurzelelement, ohne Prolog/Doctype
+  const fragment: DocumentFragment = getPurifier().sanitize(new XMLSerializer().serializeToString(doc.documentElement), {
+    USE_PROFILES: { svg: true, svgFilters: true, html: true },
+    FORBID_TAGS,
+    // foreignObject: HTML-Beschriftungen von draw.io; use: interne Verweise (Marker, Symbole) – href nur «#…», siehe Hook
+    ADD_TAGS: ['foreignObject', 'use'],
+    ADD_ATTR: ['target'],
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+    RETURN_DOM_FRAGMENT: true
+  }) as unknown as DocumentFragment;
+  const root: Element | null = fragment.querySelector('svg');
+  if (!root) {
+    throw new Error('noSvgRoot');
+  }
 
   const size: { width: number; height: number } = naturalSize(root);
   const svg: SVGSVGElement = document.importNode(root, true) as unknown as SVGSVGElement;

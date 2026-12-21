@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { QmsService } from '../../../common/QmsService';
 import { IQmsLandscape, IQmsProcess } from '../../../common/models';
-import { qmsStyles as styles, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, statusTone, useAsync } from '../../../common/ui/components';
+import { qmsStyles as styles, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, processStatusLabel, statusTone, useAsync } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import { QmsNoProcess } from '../../../common/ui/QmsNoProcess';
 import { useProcess } from '../../../common/useProcess';
@@ -53,7 +53,7 @@ export const SubProcesses: React.FC<ISubProcessesProps> = props => {
                 </span>
                 <span className={styles.rowEnd}>
                   {nested > 0 && <QmsChip>{strings.MapSubCount.replace('{0}', String(nested))}</QmsChip>}
-                  {child.status && <QmsChip tone={statusTone(child.status)} dot>{child.status}</QmsChip>}
+                  {child.status && <QmsChip tone={statusTone(child.status)} dot>{processStatusLabel(child.status)}</QmsChip>}
                   <QmsIcon name="chevronRight" size={16} />
                 </span>
               </a>

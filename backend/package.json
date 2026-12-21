@@ -1,0 +1,26 @@
+{
+  "name": "qms-backend",
+  "version": "3.0.0",
+  "private": true,
+  "description": "QMS-Backend (Azure Functions): serverseitige Freigaben, Lesebestätigungen, Erinnerungen und Mails für die SPFx-Lösung qms-spfx.",
+  "license": "AGPL-3.0-only",
+  "main": "dist/backend/src/index.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "test": "npm run build && node --test dist/backend/test/backend.test.js",
+    "start": "npm run build && func start"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.6.0",
+    "@azure/identity": "^4.5.0",
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "~5.8.0"
+  }
+}

@@ -2,13 +2,13 @@ import * as React from 'react';
 import { QmsService } from '../QmsService';
 import { IQmsApprovalSubject, QmsWorkflow } from '../QmsWorkflow';
 import { IQmsApproval, IQmsCurrentUser } from '../models';
-import { cx, errorMessage, formatDate, qmsStyles as styles, QmsButton, QmsChip, QmsTone, useAsync } from './components';
+import {
+  approvalStatusLabel, APPROVAL_TONES, cx, errorMessage, formatDate, qmsStyles as styles, QmsButton, QmsChip, QmsTone, useAsync
+} from './components';
 import { QmsIcon } from './QmsIcon';
 import * as strings from 'QmsStrings';
 
-export const APPROVAL_TONES: Record<string, QmsTone> = {
-  'Ausstehend': 'warning', 'Genehmigt': 'success', 'Abgelehnt': 'danger', 'Zurückgezogen': 'neutral'
-};
+export { APPROVAL_TONES };
 
 export interface IApprovalPanelProps {
   service: QmsService;
@@ -36,7 +36,7 @@ export const ApprovalPanel: React.FC<IApprovalPanelProps> = ({ service, subject,
     return data.error ? <div className={styles.inlineNote}>{strings.ApprovalListMissing}</div> : null;
   }
   const { me, history } = data.data;
-  const pending: IQmsApproval | undefined = history.filter(a => a.status === 'Ausstehend')[0];
+  const pending: IQmsApproval | undefined = history.filter(a => a.status === 'pending')[0];
   const canDecide: boolean = !!pending && pending.approvers.some(a => a.id === me.id) && (!pending.requester || pending.requester.id !== me.id);
   const isRequester: boolean = !!pending && !!pending.requester && pending.requester.id === me.id;
 
@@ -67,8 +67,8 @@ export const ApprovalPanel: React.FC<IApprovalPanelProps> = ({ service, subject,
         <strong>{strings.ApprovalTitle}</strong>
         {pending
           ? <QmsChip tone="warning" dot>{strings.ApprovalPendingWith.replace('{0}', pending.approvers.map(a => a.title).join(', '))}</QmsChip>
-          : history[0] && <QmsChip tone={APPROVAL_TONES[history[0].status]} dot>
-            {history[0].status}{history[0].decidedOn ? ` · ${formatDate(history[0].decidedOn)}` : ''}
+          : history[0] && history[0].status && <QmsChip tone={APPROVAL_TONES[history[0].status]} dot>
+            {approvalStatusLabel(history[0].status)}{history[0].decidedOn ? ` · ${formatDate(history[0].decidedOn)}` : ''}
           </QmsChip>}
         <span className={styles.spacer} />
         {!pending && mode === 'idle' && (
@@ -114,7 +114,7 @@ export const ApprovalPanel: React.FC<IApprovalPanelProps> = ({ service, subject,
           <ol>
             {history.slice(0, 10).map(a => (
               <li key={a.id}>
-                <QmsChip tone={APPROVAL_TONES[a.status]}>{a.status}</QmsChip>
+                {a.status && <QmsChip tone={APPROVAL_TONES[a.status]}>{approvalStatusLabel(a.status)}</QmsChip>}
                 <span>{a.version ? `v${a.version} · ` : ''}{a.requester ? a.requester.title : ''} → {a.decidedBy ? a.decidedBy.title : a.approvers.map(p => p.title).join(', ')}</span>
                 <span className={styles.rowMeta}>{formatDate(a.decidedOn || a.created)}{a.comment ? ` · «${a.comment}»` : ''}</span>
               </li>

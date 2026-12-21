@@ -2,7 +2,8 @@ import * as React from 'react';
 import { QmsService, RawItem, toDate, toPerson } from '../../../common/QmsService';
 import { IQmsPerson } from '../../../common/models';
 import {
-  compareControlIds, getRegister, IRegisterColumn, IRegisterDef, QMS_REGISTERS, registerQuery, riskLevel, riskScore
+  choiceLabel, compareControlIds, getRegister, IRegisterColumn, IRegisterDef, normalizeRows, plainValue, QMS_REGISTERS,
+  registerCsv, registerQuery, riskLevel, scoreOf
 } from '../../../common/registers';
 import { ackStatistics } from '../../../common/qmsTasks';
 import { fileOpenUrl } from '../../../common/links';
@@ -39,12 +40,6 @@ function statusOf(def: IRegisterDef, row: RawItem): string | undefined {
   return row[def.statusField] || undefined;
 }
 
-function scoreOf(row: RawItem, residual: boolean): number | undefined {
-  return residual
-    ? riskScore(row.QmsResidualLikelihood, row.QmsResidualImpact)
-    : riskScore(row.QmsLikelihood, row.QmsImpact);
-}
-
 function isOpen(def: IRegisterDef, row: RawItem): boolean {
   if (!def.statusField || !def.openStatuses) {
     return true;
@@ -58,20 +53,6 @@ function isOverdue(def: IRegisterDef, row: RawItem): boolean {
   }
   const due: Date | undefined = toDate(row[def.dueField]);
   return !!due && due.getTime() < Date.now();
-}
-
-function plainValue(column: IRegisterColumn, row: RawItem): string {
-  const v: unknown = row[column.field];
-  switch (column.kind) {
-    case 'risk': return String(scoreOf(row, false) ?? '');
-    case 'residual': return String(scoreOf(row, true) ?? '');
-    case 'date': return formatDate(toDate(v as string));
-    case 'person': return v && (v as RawItem).Title ? (v as RawItem).Title : '';
-    case 'persons':
-    case 'lookups': return ((v as RawItem[]) || []).map(x => x.Title).join(', ');
-    case 'lookup': return v && (v as RawItem).Title ? (v as RawItem).Title : '';
-    default: return v === null || v === undefined ? '' : String(v);
-  }
 }
 
 function sortValue(column: IRegisterColumn | undefined, field: string, row: RawItem): string | number {
@@ -95,10 +76,7 @@ function sortValue(column: IRegisterColumn | undefined, field: string, row: RawI
 }
 
 function exportCsv(def: IRegisterDef, rows: RawItem[]): void {
-  const esc = (v: string): string => `"${v.replace(/"/g, '""')}"`;
-  const header: string = def.columns.map(c => esc(c.label)).join(';');
-  const lines: string[] = rows.map(r => def.columns.map(c => esc(plainValue(c, r))).join(';'));
-  const blob: Blob = new Blob(['\ufeff' + [header].concat(lines).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const blob: Blob = new Blob([registerCsv(def, rows)], { type: 'text/csv;charset=utf-8' });
   const a: HTMLAnchorElement = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${def.title.replace(/[^\wäöüÄÖÜ-]+/g, '-')}-${new Date().toISOString().substring(0, 10)}.csv`;
@@ -151,7 +129,7 @@ const Cell: React.FC<{ def: IRegisterDef; column: IRegisterColumn; row: RawItem;
       }
       if (!value) { return null; }
       const tone: QmsTone = (column.tones && column.tones[String(value)]) || 'neutral';
-      return <QmsChip tone={tone} dot={tone !== 'neutral'}>{String(value)}</QmsChip>;
+      return <QmsChip tone={tone} dot={tone !== 'neutral'}>{choiceLabel(column, String(value))}</QmsChip>;
     }
     case 'person': {
       const p: IQmsPerson | undefined = toPerson(value as RawItem);
@@ -304,7 +282,8 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
     setForm({ itemId: id });
   }, []);
 
-  const rows: RawItem[] = data.data || [];
+  const rows: RawItem[] = React.useMemo(() => normalizeRows(def, data.data || []), [def, data.data]);
+  const statusColumn: IRegisterColumn | undefined = def.columns.filter(c => c.field === def.statusField)[0];
   const statuses: string[] = def.statusField
     ? rows.map(r => statusOf(def, r)).filter((v, i, a) => !!v && a.indexOf(v) === i) as string[]
     : [];
@@ -388,7 +367,7 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
               {statuses.map(s => (
                 <button key={s} type="button" className={cx(styles.filter, status === s && styles.filterActive)}
                   onClick={() => setStatus(status === s ? undefined : s)}>
-                  {s} <span>{rows.filter(r => statusOf(def, r) === s).length}</span>
+                  {choiceLabel(statusColumn, s)} <span>{rows.filter(r => statusOf(def, r) === s).length}</span>
                 </button>
               ))}
             </div>
