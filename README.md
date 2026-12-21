@@ -26,7 +26,7 @@ Lesebestätigungen und die ISMS-Register. Alle Webparts lesen direkt über die L
 | Node | 22 LTS (`>=22.14 <23`) |
 | Abhängigkeiten | React 18, PnPjs 4.23 |
 | API-Berechtigungen | `QMS Backend` / `user_impersonation` (nur mit Backend) – **kein** `Mail.Send` mehr im SPFx-Paket |
-| Backend (optional, empfohlen) | Azure Functions, Node 22 (`backend/`) – serverseitige Freigaben, Mails, Erinnerungen |
+| Backend (optional, empfohlen) | Azure Functions, Node 24 (`backend/`) – serverseitige Freigaben, Mails, Erinnerungen |
 
 ## Webparts (Gruppe «QMS» in der Toolbox)
 
@@ -272,7 +272,7 @@ Bei einem Update **QMS einrichten** erneut ausführen: neue Listen und Spalten w
 
 ## Backend (Azure Function)
 
-`backend/` enthält eine Azure Function (Node 22, TypeScript, Programmiermodell v4). Die Endpunkte sind auf Functions-Ebene
+`backend/` enthält eine Azure Function (Node 24, TypeScript, Programmiermodell v4). Die Endpunkte sind auf Functions-Ebene
 anonym (`authLevel: anonymous`), weil die Anmeldung im Code geprüft wird: Jeder Aufruf prüft das Entra-Token der
 angemeldeten Person (Signatur, Tenant, Audience, Scope `user_impersonation` – App-Token werden abgelehnt), löst die Person
 in SharePoint auf und führt den Schritt mit App-Berechtigungen aus.
@@ -297,7 +297,7 @@ Von Hand:
 
 1. **API-App-Registrierung** «QMS Backend» (genau dieser Name – SPFx fordert die Berechtigung über den Namen an):
    *Expose an API* → Application ID URI `api://<client-id>` (Vorschlag übernehmen), Scope `user_impersonation` (Admins und Benutzer).
-2. **Function App** (Linux, Node 22, Flex Consumption) mit systemzugewiesener **Managed Identity** anlegen.
+2. **Function App** (Linux, Node 24, Flex Consumption) mit systemzugewiesener **Managed Identity** anlegen.
    CORS der Function App: `https://<tenant>.sharepoint.com` erlauben. Code lokal bauen und ohne Build in Azure
    veröffentlichen (der Code nutzt `../src/common`, das nicht mit hochgeladen wird):
    ```bash

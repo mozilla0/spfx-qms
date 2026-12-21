@@ -7,7 +7,7 @@
   erkannt und übersprungen, das Script kann also beliebig oft laufen (z. B. für ein Code-Update nur mit -OnlyCode).
 
     1. API-App-Registrierung «QMS Backend» mit Application ID URI api://<app-id> und Scope «user_impersonation»
-    2. Ressourcengruppe, Storage Account, Function App (Node 22, Flex Consumption) mit Managed Identity
+    2. Ressourcengruppe, Storage Account, Function App (Node 24, Flex Consumption) mit Managed Identity
     3. App-Rolle SharePoint «Sites.Selected» für die Managed Identity
     4. Zugriff der Managed Identity nur auf die QMS-Site(s): Write, danach FullControl (Inhaltsgenehmigung, Rechteprüfung)
     5. Exchange Online «RBAC for Applications»: Mail.Send nur für das Absenderpostfach
@@ -179,9 +179,9 @@ try {
             Write-Log "Storage Account $StorageAccount angelegt" 'OK'
         }
         $func = Invoke-Az @('functionapp', 'show', '-n', $FunctionAppName, '-g', $ResourceGroup) -AllowFail
-        if (-not $func -and $PSCmdlet.ShouldProcess($FunctionAppName, 'Function App (Flex Consumption, Node 22) anlegen')) {
+        if (-not $func -and $PSCmdlet.ShouldProcess($FunctionAppName, 'Function App (Flex Consumption, Node 24) anlegen')) {
             $func = Invoke-Az @('functionapp', 'create', '-n', $FunctionAppName, '-g', $ResourceGroup, '--storage-account', $StorageAccount,
-                '--flexconsumption-location', $Location, '--runtime', 'node', '--runtime-version', '22') -AllowFail
+                '--flexconsumption-location', $Location, '--runtime', 'node', '--runtime-version', '24') -AllowFail
             if (-not $func) {
                 throw "Function App konnte nicht angelegt werden. Ist Flex Consumption in «$Location» verfügbar? Sonst -Location westeurope versuchen."
             }
