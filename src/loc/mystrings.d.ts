@@ -24,6 +24,7 @@ declare interface IQmsStrings {
   ApprovalRequest: string;
   ApprovalRequestPlaceholder: string;
   ApprovalRequested: string;
+  ApprovalRequesterUnknown: string;
   ApprovalScheduled: string;
   ApprovalSubmit: string;
   ApprovalTitle: string;
@@ -130,6 +131,9 @@ declare interface IQmsStrings {
   On: string;
   ProcessNotFoundText: string;
   ProcessNotFoundTitle: string;
+  PropFrameless: string;
+  PropFramelessOff: string;
+  PropFramelessOn: string;
   PropGroupByType: string;
   PropGroupData: string;
   PropGroupDisplay: string;
@@ -240,9 +244,14 @@ declare interface IQmsStrings {
   TasksTitle: string;
   TasksWaitingFor: string;
   ThemeAccent: string;
+  ThemeAppearance: string;
+  ThemeAppearanceAuto: string;
+  ThemeAppearanceDark: string;
+  ThemeAppearanceLight: string;
   ThemeAuto: string;
   ThemeBorder: string;
   ThemeCustom: string;
+  ThemeDarkPrimary: string;
   ThemeDiscard: string;
   ThemeFewerColors: string;
   ThemeFont: string;

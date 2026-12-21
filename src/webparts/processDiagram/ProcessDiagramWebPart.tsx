@@ -42,7 +42,7 @@ export default class ProcessDiagramWebPart extends QmsBaseWebPart<IProcessDiagra
               PropertyPaneToggle('linkProcesses', { label: strings.PropLinkProcesses, onText: strings.On, offText: strings.Off })
             ]
           },
-          { groupName: strings.PropGroupData, groupFields: [this.siteUrlField()] }
+          { groupName: strings.PropGroupData, groupFields: [this.siteUrlField(), this.framelessField()] }
         ]
       }]
     };

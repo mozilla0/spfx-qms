@@ -2,7 +2,7 @@ import * as React from 'react';
 import { QmsService } from '../../../common/QmsService';
 import {
   contrastWarnings, deriveTokens, IQmsThemeColors, IQmsThemeFile, isHexColor, normalizeHex, parseThemeFile,
-  QMS_THEME_FIELDS, QMS_THEME_PRESETS, QmsThemeTokens, tokensToStyle
+  QMS_THEME_FIELDS, QMS_THEME_PRESETS, QmsThemeMode, QmsThemeTokens, tokensToStyle
 } from '../../../common/theme';
 import { cx, errorMessage, qmsStyles as qms, QmsButton, QmsChip, useAsync } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
@@ -38,9 +38,9 @@ const WARNING_LABELS: Record<string, string> = {
 const EMPTY: IQmsThemeFile = { name: '', colors: { primary: '#1f6fb2' } };
 
 /** Live-Vorschau mit den echten Bausteinen der Webparts. */
-const ThemePreview: React.FC<{ tokens: QmsThemeTokens }> = ({ tokens }) => (
-  <div className={cx(qms.root, styles.preview)} style={tokensToStyle(tokens) as React.CSSProperties} aria-label={strings.ThemePreview}>
-    <div className={styles.previewTitle}>{strings.ThemePreview}</div>
+const ThemePreview: React.FC<{ tokens: QmsThemeTokens; dark?: boolean; label: string }> = ({ tokens, dark, label }) => (
+  <div className={cx(qms.root, dark && qms.dark, styles.preview, dark && styles.previewDark)} style={tokensToStyle(tokens) as React.CSSProperties} aria-label={label}>
+    <div className={styles.previewTitle}>{label}</div>
     <div className={qms.card}>
       <div className={qms.cardHeader}>
         <span className={qms.cardIcon}><QmsIcon name="map" /></span>
@@ -97,12 +97,26 @@ export const ThemeEditor: React.FC<{ service: QmsService }> = ({ service }) => {
   }, [stored.data, stored.loading]);
 
   const tokens: QmsThemeTokens = deriveTokens(draft);
-  const warnings = contrastWarnings(tokens);
+  const darkTokens: QmsThemeTokens = deriveTokens(draft, true);
+  const appearance: QmsThemeMode = draft.mode || 'auto';
+  const warnings = [
+    ...(appearance !== 'dark' ? contrastWarnings(tokens).map(w => ({ ...w, dark: false })) : []),
+    ...(appearance !== 'light' ? contrastWarnings(darkTokens).map(w => ({ ...w, dark: true })) : [])
+  ];
 
   const update = (next: IQmsThemeFile): void => {
     setDraft(next);
     setDirty(true);
     setMessage(undefined);
+  };
+  const setDarkPrimary = (value: string): void => {
+    const darkColors: Partial<IQmsThemeColors> = { ...(draft.darkColors || {}) };
+    if (value) {
+      darkColors.primary = value;
+    } else {
+      delete darkColors.primary;
+    }
+    update({ ...draft, darkColors: Object.keys(darkColors).length ? darkColors : undefined });
   };
   const setColor = (key: keyof IQmsThemeColors, value: string): void => {
     const colors: IQmsThemeColors = { ...draft.colors };
@@ -189,6 +203,17 @@ export const ThemeEditor: React.FC<{ service: QmsService }> = ({ service }) => {
               })}
             </div>
 
+            <div className={styles.appearance} role="radiogroup" aria-label={strings.ThemeAppearance}>
+              <span className={styles.presetLabel}>{strings.ThemeAppearance}</span>
+              {(['auto', 'light', 'dark'] as QmsThemeMode[]).map(m => (
+                <button key={m} type="button" role="radio" aria-checked={appearance === m}
+                  className={cx(styles.preset, appearance === m && styles.presetActive)}
+                  onClick={() => update({ ...draft, mode: m === 'auto' ? undefined : m })}>
+                  {m === 'auto' ? strings.ThemeAppearanceAuto : m === 'light' ? strings.ThemeAppearanceLight : strings.ThemeAppearanceDark}
+                </button>
+              ))}
+            </div>
+
             <div className={styles.fields}>
               <label>{strings.ThemeName}
                 <input className={styles.field} value={draft.name || ''} maxLength={80} onChange={e => update({ ...draft, name: e.target.value })} />
@@ -214,6 +239,21 @@ export const ThemeEditor: React.FC<{ service: QmsService }> = ({ service }) => {
                 );
               })}
             </div>
+            {appearance !== 'light' && (
+              <div className={styles.colorGrid}>
+                <div className={styles.colorRow}>
+                  <input type="color" aria-label={strings.ThemeDarkPrimary} value={darkTokens.primary}
+                    onChange={e => setDarkPrimary(e.target.value)} className={styles.colorPicker} />
+                  <label className={styles.colorText}>
+                    <span>{strings.ThemeDarkPrimary}{!draft.darkColors?.primary && <em> · {strings.ThemeAuto}</em>}</span>
+                    <input className={cx(styles.field, draft.darkColors?.primary && !isHexColor(draft.darkColors.primary) && styles.fieldError)}
+                      value={draft.darkColors?.primary || ''} placeholder={darkTokens.primary} spellCheck={false}
+                      onChange={e => setDarkPrimary(e.target.value.trim())}
+                      onBlur={e => { if (isHexColor(e.target.value)) { setDarkPrimary(normalizeHex(e.target.value)); } }} />
+                  </label>
+                </div>
+              </div>
+            )}
             <button type="button" className={styles.linkButton} onClick={() => setShowAll(s => !s)}>
               <QmsIcon name={showAll ? 'arrowUp' : 'chevronDown'} size={14} />
               {showAll ? strings.ThemeFewerColors : strings.ThemeMoreColors}
@@ -233,13 +273,18 @@ export const ThemeEditor: React.FC<{ service: QmsService }> = ({ service }) => {
             {warnings.length > 0 && (
               <div className={styles.warnings}>
                 {warnings.map(w => (
-                  <div key={w.key}><QmsIcon name="warning" size={14} /> {WARNING_LABELS[w.key]} ({w.ratio.toFixed(1)} : 1, min. {w.min} : 1)</div>
+                  <div key={`${w.dark ? 'd' : 'l'}-${w.key}`}>
+                    <QmsIcon name="warning" size={14} /> {w.dark ? `${strings.ThemeAppearanceDark}: ` : ''}{WARNING_LABELS[w.key]} ({w.ratio.toFixed(1)} : 1, min. {w.min} : 1)
+                  </div>
                 ))}
               </div>
             )}
           </div>
 
-          <ThemePreview tokens={tokens} />
+          <div className={styles.previews}>
+            {appearance !== 'dark' && <ThemePreview tokens={tokens} label={`${strings.ThemePreview} · ${strings.ThemeAppearanceLight}`} />}
+            {appearance !== 'light' && <ThemePreview tokens={darkTokens} dark label={`${strings.ThemePreview} · ${strings.ThemeAppearanceDark}`} />}
+          </div>
         </div>
       )}
 

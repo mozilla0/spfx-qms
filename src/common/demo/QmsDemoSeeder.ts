@@ -142,13 +142,20 @@ export class QmsDemoSeeder {
       log(`${diagrams} BPMN-Diagramme und ${documents} Dokumente hochgeladen (freigegeben, ausstehend und Entwurf gemischt).`, 'success');
 
       // Freigabeverlauf, offene Freigaben zum Ausprobieren und eine Lesebestätigung
+      // Zweite Person für die Demo-Freigaben: eine andere Person der Site (Vier-Augen-Prinzip testbar)
+      const audience = await this._svc.getAudience().catch(() => []);
+      const other = audience.filter(p => p && p.id !== me.Id)[0];
+      if (!other) {
+        log('Keine weitere Person in den Mitglieder-/Besitzergruppen gefunden – die offenen Demo-Freigaben haben keine antragstellende Person.', 'warning');
+      }
+      const requesterId: number | null = other ? other.id : null;
       const approvals: IList = sp.web.getList(this._svc.listUrl('approvals'));
       const processPage: string = `${this._svc.webAbsoluteUrl}/SitePages/Prozess.aspx`;
       for (const p of DEMO_PROCESSES.filter(x => x.status === 'Freigegeben' && x.ownerIsCurrentUser)) {
         const item: { Id: number } = await approvals.items.add({
           Title: p.title, QmsApprovalTarget: 'Prozess', QmsApprovalItemId: processIds[p.title],
           QmsApprovalItemUrl: `${processPage}?pid=${processIds[p.title]}`, QmsApprovalVersion: p.version, QmsApprovalStatus: 'Genehmigt',
-          QmsApprovalRequesterId: me.Id, QmsApprovalApproversId: [me.Id], QmsApprovalDecidedById: me.Id,
+          QmsApprovalRequesterId: me.Id, QmsApprovalApproversId: [requesterId || me.Id], QmsApprovalDecidedById: requesterId || me.Id,
           QmsApprovalDecidedOn: monthsFromNow(-2), QmsApprovalRequestComment: 'Jährliche Überprüfung (Demodaten)', QmsApprovalComment: 'Geprüft, keine Änderungen nötig.'
         });
         track('approvals', item.Id);
@@ -157,13 +164,14 @@ export class QmsDemoSeeder {
       track('approvals', (await approvals.items.add({
         Title: pendingProcess, QmsApprovalTarget: 'Prozess', QmsApprovalItemId: processIds[pendingProcess],
         QmsApprovalItemUrl: `${processPage}?pid=${processIds[pendingProcess]}`, QmsApprovalVersion: '1.0', QmsApprovalStatus: 'Ausstehend',
-        QmsApprovalApproversId: [me.Id], QmsApprovalRequestComment: 'Neue Kreditlimiten ergänzt (Demodaten).'
+        QmsApprovalRequesterId: requesterId, QmsApprovalApproversId: [me.Id], QmsApprovalRequestComment: 'Neue Kreditlimiten ergänzt (Demodaten).'
       })).Id);
       const pendingDoc: string = 'Prozessbeschreibung Kundenauftrag';
       if (docIds[pendingDoc]) {
         track('approvals', (await approvals.items.add({
           Title: pendingDoc, QmsApprovalTarget: 'Dokument', QmsApprovalItemId: docIds[pendingDoc], QmsApprovalVersion: '1.0',
-          QmsApprovalStatus: 'Ausstehend', QmsApprovalApproversId: [me.Id], QmsApprovalRequestComment: 'Bitte freigeben (Demodaten).'
+          QmsApprovalStatus: 'Ausstehend', QmsApprovalRequesterId: requesterId, QmsApprovalApproversId: [me.Id],
+          QmsApprovalRequestComment: 'Bitte freigeben (Demodaten).'
         })).Id);
       }
       const ackDoc: string = 'Richtlinie Dokumentenlenkung';

@@ -105,6 +105,6 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  &:hover { color: var(--qms-ink); background: var(--qms-surface-alt); }
+  &:hover { color: var(--qms-heading); background: var(--qms-surface-alt); }
 }
-.tabActive, .tabActive:hover { background: var(--qms-ink); border-color: var(--qms-ink); color: var(--qms-on-ink); box-shadow: inset 0 -2px 0 var(--qms-accent); }
+.tabActive, .tabActive:hover { background: var(--qms-selected); border-color: var(--qms-selected); color: var(--qms-on-selected); box-shadow: inset 0 -2px 0 var(--qms-selected-line); }

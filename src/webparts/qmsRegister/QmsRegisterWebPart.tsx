@@ -43,7 +43,7 @@ export default class QmsRegisterWebPart extends QmsBaseWebPart<IQmsRegisterWebPa
               PropertyPaneDropdown('register', { label: strings.PropRegister, options, selectedKey: this.properties.register || 'all' })
             ]
           },
-          { groupName: strings.PropGroupData, groupFields: [this.siteUrlField()] }
+          { groupName: strings.PropGroupData, groupFields: [this.siteUrlField(), this.framelessField()] }
         ]
       }]
     };

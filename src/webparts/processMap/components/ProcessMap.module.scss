@@ -67,7 +67,7 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   padding: 8px calc(var(--chev) + 16px) 8px calc(var(--chev) + 14px);
   clip-path: polygon(0 0, calc(100% - var(--chev)) 0, 100% 50%, calc(100% - var(--chev)) 100%, 0 100%, var(--chev) 50%);
   background: var(--qms-surface);
-  color: var(--qms-ink);
+  color: var(--qms-heading);
   border: 0;
   font: inherit;
   text-align: left;
@@ -86,10 +86,10 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   &:hover, &:focus-visible { background: var(--qms-primary-strong); }
 }
 .chevronSelected, .itemsCore .chevronSelected {
-  background: var(--qms-ink);
-  color: var(--qms-on-ink);
-  box-shadow: inset 0 -3px 0 var(--qms-accent);
-  &:hover, &:focus-visible { background: var(--qms-ink); }
+  background: var(--qms-selected);
+  color: var(--qms-on-selected);
+  box-shadow: inset 0 -3px 0 var(--qms-selected-line);
+  &:hover, &:focus-visible { background: var(--qms-selected); }
 }
 .chevronDim { opacity: .35; }
 
@@ -106,7 +106,7 @@ $ease: cubic-bezier(.2, .8, .2, 1);
 @keyframes qmsFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 .detailHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.detailTitle { margin: 0; font-size: 18px; font-weight: 650; color: var(--qms-ink); letter-spacing: -.01em; }
+.detailTitle { margin: 0; font-size: 18px; font-weight: 650; color: var(--qms-heading); letter-spacing: -.01em; }
 .detailSpacer { flex: 1; }
 .detailText { margin: -6px 0 14px; color: var(--qms-muted); max-width: 900px; }
 
@@ -130,7 +130,7 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   &:hover { border-color: var(--qms-primary-soft); box-shadow: var(--qms-shadow-hover); transform: translateY(-2px); }
 }
 .processTop { display: flex; align-items: flex-start; gap: 8px; }
-.processTitle { flex: 1; font-weight: 650; color: var(--qms-ink); line-height: 1.3; }
+.processTitle { flex: 1; font-weight: 650; color: var(--qms-heading); line-height: 1.3; }
 .processArrow { color: var(--qms-primary); flex: 0 0 auto; margin-top: 1px; }
 .processDesc {
   margin: 0;

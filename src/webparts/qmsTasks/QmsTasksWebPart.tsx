@@ -42,7 +42,7 @@ export default class QmsTasksWebPart extends QmsBaseWebPart<IQmsTasksWebPartProp
           {
             groupName: strings.PropGroupData,
             groupFields: [
-              this.siteUrlField(),
+              this.siteUrlField(), this.framelessField(),
               PropertyPaneTextField('processPageUrl', { label: strings.PropProcessPageUrl, placeholder: defaultProcessPageUrl(this.service.currentWebUrl) })
             ]
           }

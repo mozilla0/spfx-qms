@@ -23,6 +23,10 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   --qms-accent: var(--qms-theme-accent, var(--qms-primary));
   --qms-on-primary: var(--qms-theme-on-primary, #ffffff);
   --qms-on-ink: var(--qms-theme-on-ink, #ffffff);
+  --qms-heading: var(--qms-theme-heading, var(--qms-ink));
+  --qms-selected: var(--qms-theme-selected, var(--qms-ink));
+  --qms-on-selected: var(--qms-theme-on-selected, var(--qms-on-ink));
+  --qms-selected-line: var(--qms-theme-selected-line, var(--qms-accent));
   --qms-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 16px rgba(16, 24, 40, .06);
   --qms-shadow-hover: 0 2px 4px rgba(16, 24, 40, .06), 0 12px 28px rgba(16, 24, 40, .10);
   --qms-success: #0f7b4f;
@@ -33,6 +37,16 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   --qms-danger-bg: #fdebea;
   --qms-info: #5b4bc4;
   --qms-info-bg: #efedfc;
+  --qms-warning-line: #e3a92b;
+  --qms-risk-low: #cdebd9;
+  --qms-risk-mid: #fbe4a6;
+  --qms-risk-high: #f7bf8f;
+  --qms-risk-crit: #f19a95;
+  --qms-risk-text: rgba(0, 0, 0, .7);
+  --qms-bar-done: #2f9e6b;
+  --qms-bar-part: #e3a92b;
+  --qms-bar-open: rgba(217, 83, 79, .55);
+  color-scheme: light;
 
   font-family: var(--qms-theme-font, 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif);
   color: var(--qms-text);
@@ -45,6 +59,40 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   a { color: var(--qms-primary); text-decoration: none; }
   a:hover { color: var(--qms-primary-strong); text-decoration: underline; }
   :focus-visible { outline: 2px solid var(--qms-primary); outline-offset: 2px; border-radius: 6px; }
+}
+
+// --- Dunkelmodus ---------------------------------------------------------------
+// Flächen, Text und Hauptfarbe setzt QmsBaseWebPart als Tokens; hier nur die
+// festen Status- und Risikofarben, abgestimmt auf dunklen Grund.
+.dark {
+  --qms-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+  --qms-shadow-hover: 0 2px 4px rgba(0, 0, 0, .35), 0 12px 28px rgba(0, 0, 0, .35);
+  --qms-success: #6fd3a3;
+  --qms-success-bg: rgba(47, 158, 107, .18);
+  --qms-warning: #f2c14e;
+  --qms-warning-bg: rgba(242, 193, 78, .16);
+  --qms-danger: #ff9b94;
+  --qms-danger-bg: rgba(232, 84, 72, .18);
+  --qms-info: #b9b0ff;
+  --qms-info-bg: rgba(139, 124, 246, .18);
+  --qms-warning-line: #f2c14e;
+  --qms-risk-low: rgba(47, 158, 107, .30);
+  --qms-risk-mid: rgba(242, 193, 78, .32);
+  --qms-risk-high: rgba(240, 140, 70, .40);
+  --qms-risk-crit: rgba(232, 84, 72, .50);
+  --qms-risk-text: rgba(255, 255, 255, .92);
+  --qms-bar-done: #4cc38a;
+  --qms-bar-part: #f2c14e;
+  --qms-bar-open: rgba(255, 120, 110, .45);
+  color-scheme: dark;
+}
+
+// Ohne Kartenrahmen: Webpart sitzt direkt auf dem Seitenabschnitt.
+.frameless .card {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
 }
 
 // --- Karte -------------------------------------------------------------------
@@ -82,7 +130,7 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   font-size: 17px;
   font-weight: 650;
   letter-spacing: -.01em;
-  color: var(--qms-ink);
+  color: var(--qms-heading);
 }
 
 .cardSubtitle { margin: 2px 0 0; font-size: 13px; color: var(--qms-muted); }
@@ -133,7 +181,7 @@ $ease: cubic-bezier(.2, .8, .2, 1);
   text-decoration: none !important;
   transition: background .15s $ease, border-color .15s $ease, box-shadow .15s $ease, color .15s $ease;
 
-  &:hover { background: var(--qms-surface-alt); color: var(--qms-ink); }
+  &:hover { background: var(--qms-surface-alt); color: var(--qms-heading); }
   &:disabled { opacity: .5; cursor: default; }
 }
 .button_primary {
@@ -152,7 +200,7 @@ a.button_primary:visited { color: var(--qms-on-primary); text-decoration: none; 
   border-color: transparent;
   background: transparent;
   color: var(--qms-muted);
-  &:hover { background: var(--qms-surface-alt); color: var(--qms-ink); }
+  &:hover { background: var(--qms-surface-alt); color: var(--qms-heading); }
 }
 .iconButton { width: 34px; padding: 0; }
 
@@ -173,7 +221,7 @@ a.button_primary:visited { color: var(--qms-on-primary); text-decoration: none; 
   position: relative;
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 }
-.personName { font-weight: 600; color: var(--qms-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.personName { font-weight: 600; color: var(--qms-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 // --- Leer-, Lade- und Fehlerzustände ----------------------------------------
 .empty {
@@ -189,7 +237,7 @@ a.button_primary:visited { color: var(--qms-on-primary); text-decoration: none; 
   color: var(--qms-muted);
 }
 .emptyIcon { color: var(--qms-primary); opacity: .8; margin-bottom: 4px; }
-.emptyTitle { font-weight: 650; color: var(--qms-ink); }
+.emptyTitle { font-weight: 650; color: var(--qms-heading); }
 
 .error {
   display: flex;
@@ -239,7 +287,7 @@ a.button_primary:visited { color: var(--qms-on-primary); text-decoration: none; 
   color: var(--qms-muted);
   margin-bottom: 4px;
 }
-.metaValue { font-weight: 600; color: var(--qms-ink); overflow-wrap: anywhere; }
+.metaValue { font-weight: 600; color: var(--qms-heading); overflow-wrap: anywhere; }
 
 // --- Listenzeilen (Sub-Prozesse, Dokumente, Prozesse) ------------------------
 .rows { display: flex; flex-direction: column; gap: 8px; }
@@ -269,7 +317,7 @@ a.button_primary:visited { color: var(--qms-on-primary); text-decoration: none; 
   background: var(--qms-primary-faint);
 }
 .rowMain { flex: 1 1 auto; min-width: 0; }
-.rowTitle { display: block; font-weight: 650; color: var(--qms-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowTitle { display: block; font-weight: 650; color: var(--qms-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rowMeta { display: block; font-size: 12px; color: var(--qms-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rowEnd { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; color: var(--qms-muted); }
 
@@ -357,7 +405,7 @@ a.button_primary:visited { color: var(--qms-on-primary); text-decoration: none; 
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  color: var(--qms-ink);
+  color: var(--qms-heading);
   svg { color: var(--qms-primary); }
 }
 .spacer { flex: 1 1 auto; }

@@ -35,7 +35,7 @@ export default class SubProcessesWebPart extends QmsBaseWebPart<ISubProcessesWeb
           {
             groupName: strings.PropGroupData,
             groupFields: [
-              this.siteUrlField(),
+              this.siteUrlField(), this.framelessField(),
               PropertyPaneTextField('processPageUrl', { label: strings.PropProcessPageUrl, description: strings.PropProcessPageUrlCurrent })
             ]
           }

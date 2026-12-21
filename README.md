@@ -63,6 +63,26 @@ damit nur auf der jeweiligen Site, nie im Code. Der Akzent wird nur auf der dunk
 Optionale Farbschlüssel: `primaryStrong`, `primarySoft`, `primaryFaint`, `text`, `muted`, `surface`, `surfaceAlt`,
 `border`, `onPrimary`, `onInk`.
 
+### Dunkelmodus
+
+`"mode"` steuert die Darstellung: `auto` (Standard – dunkel, wenn die Site oder der Seitenabschnitt ein dunkles Theme hat),
+`light` oder `dark`. Im Dunkelmodus werden Flächen aus der dunklen Grundfarbe (`ink`) abgeleitet, die Hauptfarbe wird
+automatisch so weit aufgehellt, dass sie auf der Fläche lesbar ist (WCAG AA), und der Akzent kennzeichnet die Auswahl
+(aktive Reiter, gewählte Prozessgruppe). Status- und Risikofarben sind auf dunklen Grund abgestimmt.
+Einzelne Werte lassen sich unter `darkColors` überschreiben, z. B. eine eigene Hauptfarbe für dunkel:
+
+```json
+{ "mode": "auto", "colors": { "primary": "#1f6fb2", "ink": "#142338", "accent": "#f5b83d" },
+  "darkColors": { "primary": "#8fbfe8" } }
+```
+
+Ohne eigenes Farbschema folgen die Webparts dem Site-Theme, ebenfalls hell oder dunkel.
+
+### Ohne Kartenrahmen
+
+Jedes Webpart hat im Eigenschaftenbereich den Schalter **Ohne Kartenrahmen**: Der Inhalt sitzt dann direkt auf dem
+Seitenabschnitt, ohne eigene Karte – sinnvoll für Seiten mit nur einem QMS-Webpart (Cockpit, Register).
+
 ## Freigabe-Workflow, Versionen und Wiedervorlage
 
 - **Freigabe (Vier-Augen-Prinzip):** Prozesse (Webpart «Prozess-Informationen») und Dokumente («Prozessdokumente»)

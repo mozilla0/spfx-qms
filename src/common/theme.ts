@@ -31,10 +31,17 @@ export interface IQmsThemeColors {
   onInk?: string;
 }
 
+/** Hell, dunkel oder automatisch nach dem Theme der Site. */
+export type QmsThemeMode = 'auto' | 'light' | 'dark';
+
 export interface IQmsThemeFile {
   /** Anzeigename, frei wählbar. */
   name?: string;
+  /** Darstellung; Standard «auto» (dunkel, wenn die Site ein dunkles Theme hat). */
+  mode?: QmsThemeMode;
   colors: IQmsThemeColors;
+  /** Optionale Abweichungen für den Dunkelmodus, z. B. eine hellere Hauptfarbe. */
+  darkColors?: Partial<IQmsThemeColors>;
   /** CSS font-family, z. B. "Inter, 'Segoe UI', sans-serif". */
   fontFamily?: string;
   /** Optionales Stylesheet für die Schrift (z. B. Webfont-CSS). */
@@ -94,33 +101,94 @@ export function readableOn(bg: string): string {
   return contrast(bg, '#ffffff') >= 4.5 ? '#ffffff' : '#111827';
 }
 
+/** Hellt eine Farbe auf, bis sie auf dem Hintergrund mindestens das Kontrastverhältnis erreicht. */
+export function liftForContrast(color: string, bg: string, ratio: number): string {
+  let c: string = color;
+  for (let i = 0; i < 20 && contrast(c, bg) < ratio; i++) {
+    c = mix(c, '#ffffff', 0.12);
+  }
+  return c;
+}
+
+/** Ist eine Hintergrundfarbe dunkel (für die automatische Erkennung)? */
+export function isDarkColor(hex: string | undefined): boolean {
+  return isHexColor(hex) && luminance(normalizeHex(hex)) < 0.2;
+}
+
 /** Ergänzt fehlende Werte und liefert alle Tokens. Ungültige Werte werden ignoriert. */
-export function deriveTokens(file: IQmsThemeFile): QmsThemeTokens {
-  const c: IQmsThemeColors = file.colors;
-  const pick = (v: string | undefined, fallback: string): string => (isHexColor(v) ? normalizeHex(v) : fallback);
+export function deriveTokens(file: IQmsThemeFile, dark: boolean = false): QmsThemeTokens {
+  const tokens: QmsThemeTokens = dark ? deriveDark(file) : deriveLight(file.colors);
+  if (file.fontFamily && /^[\w\s,'"-]+$/.test(file.fontFamily)) {
+    tokens.font = file.fontFamily;
+  }
+  return tokens;
+}
+
+function pick(v: string | undefined, fallback: string): string {
+  return isHexColor(v) ? normalizeHex(v) : fallback;
+}
+
+function deriveLight(c: IQmsThemeColors): QmsThemeTokens {
   const primary: string = pick(c.primary, '#1f6fb2');
   const surface: string = pick(c.surface, '#ffffff');
   const ink: string = pick(c.ink, mix(primary, '#000000', 0.65));
   const text: string = pick(c.text, mix(ink, surface, 0.08));
-  const tokens: QmsThemeTokens = {
+  const accent: string = pick(c.accent, primary);
+  return {
     primary,
     'primary-strong': pick(c.primaryStrong, mix(primary, '#000000', 0.25)),
     'primary-soft': pick(c.primarySoft, mix(primary, surface, 0.82)),
     'primary-faint': pick(c.primaryFaint, mix(primary, surface, 0.94)),
     ink,
+    heading: ink,
     text,
     muted: pick(c.muted, mix(text, surface, 0.4)),
     surface,
     'surface-alt': pick(c.surfaceAlt, mix(ink, surface, 0.965)),
     border: pick(c.border, mix(ink, surface, 0.88)),
-    accent: pick(c.accent, primary),
+    accent,
     'on-primary': pick(c.onPrimary, readableOn(primary)),
-    'on-ink': pick(c.onInk, readableOn(ink))
+    'on-ink': pick(c.onInk, readableOn(ink)),
+    selected: ink,
+    'on-selected': pick(c.onInk, readableOn(ink)),
+    'selected-line': accent
   };
-  if (file.fontFamily && /^[\w\s,'"-]+$/.test(file.fontFamily)) {
-    tokens.font = file.fontFamily;
-  }
-  return tokens;
+}
+
+/**
+ * Dunkelmodus: Flächen aus der dunklen Grundfarbe, helle Schrift, Hauptfarbe so weit aufgehellt,
+ * dass sie auf der Fläche lesbar ist (WCAG AA). Der Akzent kennzeichnet die Auswahl.
+ */
+function deriveDark(file: IQmsThemeFile): QmsThemeTokens {
+  const c: IQmsThemeColors = file.colors;
+  const d: Partial<IQmsThemeColors> = file.darkColors || {};
+  const base: string = pick(c.ink, mix(pick(c.primary, '#1f6fb2'), '#000000', 0.7));
+  const surface: string = pick(d.surface, mix(base, '#ffffff', 0.045));
+  const surfaceAlt: string = pick(d.surfaceAlt, mix(base, '#ffffff', 0.085));
+  const border: string = pick(d.border, mix(base, '#ffffff', 0.16));
+  const text: string = pick(d.text, mix('#ffffff', base, 0.1));
+  const primary: string = pick(d.primary, liftForContrast(pick(c.primary, '#1f6fb2'), surface, 4.5));
+  const accent: string = pick(d.accent, pick(c.accent, primary));
+  const ink: string = pick(d.ink, mix(base, '#000000', 0.25));
+  return {
+    primary,
+    'primary-strong': pick(d.primaryStrong, mix(primary, '#ffffff', 0.22)),
+    'primary-soft': pick(d.primarySoft, mix(primary, surface, 0.72)),
+    'primary-faint': pick(d.primaryFaint, mix(primary, surface, 0.88)),
+    ink,
+    heading: pick(d.text, '#ffffff'),
+    text,
+    muted: pick(d.muted, mix(text, surface, 0.38)),
+    surface,
+    'surface-alt': surfaceAlt,
+    border,
+    accent,
+    'on-primary': pick(d.onPrimary, readableOn(primary)),
+    'on-ink': pick(d.onInk, readableOn(ink)),
+    selected: accent,
+    'on-selected': readableOn(accent),
+    'selected-line': mix(accent, '#000000', 0.3)
+  };
 }
 
 /** Prüft eine eingelesene Datei und liefert eine bereinigte Fassung oder einen Fehlertext. */
@@ -133,20 +201,33 @@ export function parseThemeFile(json: unknown): { theme?: IQmsThemeFile; error?: 
   if (!raw.colors || !isHexColor(raw.colors.primary)) {
     return { error: 'Es fehlt «colors.primary» als Hex-Farbe (z. B. #1f6fb2).' };
   }
+  const keys: (keyof IQmsThemeColors)[] = ['primary', 'primaryStrong', 'primarySoft', 'primaryFaint', 'ink', 'accent', 'text', 'muted',
+    'surface', 'surfaceAlt', 'border', 'onPrimary', 'onInk'];
   const colors: IQmsThemeColors = { primary: normalizeHex(raw.colors.primary) };
-  (['primaryStrong', 'primarySoft', 'primaryFaint', 'ink', 'accent', 'text', 'muted', 'surface', 'surfaceAlt', 'border', 'onPrimary', 'onInk'] as (keyof IQmsThemeColors)[])
-    .forEach(key => {
-      if (isHexColor(raw.colors[key])) {
-        colors[key] = normalizeHex(raw.colors[key]);
+  keys.forEach(key => {
+    if (isHexColor(raw.colors[key])) {
+      colors[key] = normalizeHex(raw.colors[key]);
+    }
+  });
+  let darkColors: Partial<IQmsThemeColors> | undefined;
+  if (raw.darkColors && typeof raw.darkColors === 'object') {
+    darkColors = {};
+    keys.forEach(key => {
+      if (isHexColor(raw.darkColors[key])) {
+        darkColors![key] = normalizeHex(raw.darkColors[key]);
       }
     });
+  }
+  const mode: QmsThemeMode | undefined = raw.mode === 'light' || raw.mode === 'dark' || raw.mode === 'auto' ? raw.mode : undefined;
   // Nur https oder site-relative Pfade (z. B. selbst gehostete Schrift in SiteAssets), keine Anführungszeichen/Leerzeichen.
   const fontCssUrl: string | undefined = typeof raw.fontCssUrl === 'string' && /^(https:\/\/|\/)[^\s"'<>]+$/i.test(raw.fontCssUrl.trim())
     ? raw.fontCssUrl.trim() : undefined;
   return {
     theme: {
       name: typeof raw.name === 'string' ? raw.name.substring(0, 80) : undefined,
+      mode,
       colors,
+      darkColors,
       fontFamily: typeof raw.fontFamily === 'string' && /^[\w\s,'"-]+$/.test(raw.fontFamily) ? raw.fontFamily.substring(0, 200) : undefined,
       fontCssUrl
     }
@@ -174,8 +255,8 @@ export function applyTokens(element: HTMLElement, tokens: QmsThemeTokens): void 
 
 /** Entfernt alle Variablen eines Farbschemas (zurück zum Site-Theme). */
 export function clearTokens(element: HTMLElement): void {
-  ['primary', 'primary-strong', 'primary-soft', 'primary-faint', 'ink', 'text', 'muted', 'surface', 'surface-alt',
-    'border', 'accent', 'on-primary', 'on-ink', 'font'].forEach(key => element.style.removeProperty(`--qms-theme-${key}`));
+  ['primary', 'primary-strong', 'primary-soft', 'primary-faint', 'ink', 'heading', 'text', 'muted', 'surface', 'surface-alt',
+    'border', 'accent', 'on-primary', 'on-ink', 'selected', 'on-selected', 'selected-line', 'font'].forEach(key => element.style.removeProperty(`--qms-theme-${key}`));
 }
 
 /** Neutrale Vorlagen als Ausgangspunkt für ein eigenes Farbschema. */

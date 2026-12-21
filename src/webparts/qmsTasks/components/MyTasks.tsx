@@ -41,7 +41,7 @@ const DecisionCard: React.FC<{ approval: IQmsApproval; workflow: QmsWorkflow; on
         {approval.version && <QmsChip>v{approval.version}</QmsChip>}
       </div>
       <span className={styles.itemMeta}>
-        {strings.TasksRequestedBy.replace('{0}', approval.requester ? approval.requester.title : '–').replace('{1}', formatDate(approval.created))}
+        {strings.TasksRequestedBy.replace('{0}', approval.requester ? approval.requester.title : strings.ApprovalRequesterUnknown).replace('{1}', formatDate(approval.created))}
         {approval.requestComment ? ` · «${approval.requestComment}»` : ''}
       </span>
       <textarea className={qmsStyles.textarea} rows={2} value={comment} placeholder={strings.ApprovalDecisionPlaceholder}

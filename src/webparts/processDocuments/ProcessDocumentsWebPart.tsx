@@ -46,7 +46,7 @@ export default class ProcessDocumentsWebPart extends QmsBaseWebPart<IProcessDocu
               PropertyPaneToggle('showApproval', { label: strings.PropShowApproval, onText: strings.On, offText: strings.Off })
             ]
           },
-          { groupName: strings.PropGroupData, groupFields: [this.siteUrlField()] }
+          { groupName: strings.PropGroupData, groupFields: [this.siteUrlField(), this.framelessField()] }
         ]
       }]
     };

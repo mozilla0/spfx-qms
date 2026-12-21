@@ -3,16 +3,18 @@ import { createRoot, Root } from 'react-dom/client';
 import { BaseClientSideWebPart } from '@microsoft/sp-webpart-base';
 import { IReadonlyTheme, ThemeChangedEventArgs, ThemeProvider } from '@microsoft/sp-component-base';
 import { DisplayMode } from '@microsoft/sp-core-library';
-import { IPropertyPaneField, PropertyPaneTextField } from '@microsoft/sp-property-pane';
+import { IPropertyPaneField, PropertyPaneTextField, PropertyPaneToggle } from '@microsoft/sp-property-pane';
 import { QmsService } from './QmsService';
 import styles from './ui/Qms.module.scss';
-import { applyTokens, clearTokens, deriveTokens, ensureFontStylesheet, IQmsThemeFile } from './theme';
+import { applyTokens, clearTokens, deriveTokens, ensureFontStylesheet, IQmsThemeFile, isDarkColor } from './theme';
 import * as strings from 'QmsStrings';
 
 export interface IQmsBaseWebPartProps {
   /** Optional: absolute URL der QMS-Site, falls der Webpart auf einer anderen Site liegt. */
   siteUrl?: string;
   title?: string;
+  /** Ohne Kartenrahmen: Webpart sitzt direkt auf dem Seitenabschnitt. */
+  frameless?: boolean;
 }
 
 /** Gemeinsame Basis aller QMS-Webparts: React-Root, Theme-Tokens, Datenservice, Query-String. */
@@ -23,6 +25,7 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
   private _siteTheme: IReadonlyTheme | undefined;
   private _themeFile: IQmsThemeFile | undefined;
   private _unsubscribeTheme: (() => void) | undefined;
+  private _dark: boolean = false;
 
   protected abstract renderContent(): React.ReactElement;
 
@@ -58,7 +61,14 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
     if (!this._root) {
       this._root = createRoot(this.domElement);
     }
-    this._root.render(<div className={styles.root}>{this.renderContent()}</div>);
+    const classes: string[] = [styles.root];
+    if (this._dark) {
+      classes.push(styles.dark);
+    }
+    if (this.properties.frameless) {
+      classes.push(styles.frameless);
+    }
+    this._root.render(<div className={classes.join(' ')}>{this.renderContent()}</div>);
   }
 
   protected get isEditMode(): boolean {
@@ -85,6 +95,24 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
     });
   }
 
+  /** Schalter «Ohne Kartenrahmen» für den Eigenschaftenbereich. */
+  protected framelessField(): IPropertyPaneField<unknown> {
+    return PropertyPaneToggle('frameless', {
+      label: strings.PropFrameless,
+      onText: strings.PropFramelessOn,
+      offText: strings.PropFramelessOff
+    });
+  }
+
+  /** Hat die Site bzw. der Seitenabschnitt einen dunklen Hintergrund? */
+  private _siteIsDark(): boolean {
+    const theme: IReadonlyTheme | undefined = this._siteTheme;
+    if (!theme) {
+      return false;
+    }
+    return !!theme.isInverted || isDarkColor(theme.semanticColors?.bodyBackground);
+  }
+
   protected onPropertyPaneFieldChanged(propertyPath: string, oldValue: unknown, newValue: unknown): void {
     if (propertyPath === 'siteUrl' && oldValue !== newValue) {
       this.service = new QmsService(this.context, this.properties.siteUrl);
@@ -103,12 +131,16 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
 
   private _applyTheme(): void {
     clearTokens(this.domElement);
+    const siteDark: boolean = this._siteIsDark();
     if (this._themeFile) {
       // Eigenes Farbschema hat Vorrang vor dem Site-Theme.
-      applyTokens(this.domElement, deriveTokens(this._themeFile));
+      const mode: string = this._themeFile.mode || 'auto';
+      this._dark = mode === 'dark' || (mode === 'auto' && siteDark);
+      applyTokens(this.domElement, deriveTokens(this._themeFile, this._dark));
       ensureFontStylesheet(this._themeFile.fontCssUrl);
       return;
     }
+    this._dark = siteDark;
     const theme: IReadonlyTheme | undefined = this._siteTheme;
     if (!theme) {
       return;
@@ -126,11 +158,14 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
     set('primary-faint', p.themeLighterAlt);
     set('text', s.bodyText);
     set('muted', s.bodySubtext);
-    if (theme.isInverted) {
-      set('ink', s.bodyText);
+    if (siteDark) {
+      set('heading', s.bodyText);
+      set('ink', s.bodyStandoutBackground || p.neutralLighter);
       set('surface', s.bodyBackground);
       set('surface-alt', p.neutralLighter);
       set('border', p.neutralQuaternaryAlt || p.neutralLight);
+      set('selected', p.themePrimary);
+      set('on-selected', s.bodyBackground);
     } else {
       set('surface', '#ffffff');
       set('surface-alt', '#f6f8fb');

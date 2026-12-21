@@ -44,7 +44,7 @@ export default class QmsCockpitWebPart extends QmsBaseWebPart<IQmsCockpitWebPart
           {
             groupName: strings.PropGroupData,
             groupFields: [
-              this.siteUrlField(),
+              this.siteUrlField(), this.framelessField(),
               PropertyPaneTextField('registerPageUrl', { label: strings.PropRegisterPageUrl, placeholder: defaultRegisterPageUrl(this.service.currentWebUrl) }),
               PropertyPaneTextField('processPageUrl', { label: strings.PropProcessPageUrl, placeholder: defaultProcessPageUrl(this.service.currentWebUrl) })
             ]

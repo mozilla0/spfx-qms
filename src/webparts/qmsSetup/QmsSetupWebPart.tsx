@@ -44,7 +44,7 @@ export default class QmsSetupWebPart extends QmsBaseWebPart<IQmsSetupWebPartProp
         header: { description: strings.SetupPaneDescription },
         groups: [{
           groupName: strings.PropGroupData,
-          groupFields: [PropertyPaneTextField('title', { label: strings.PropTitle }), this.siteUrlField()]
+          groupFields: [PropertyPaneTextField('title', { label: strings.PropTitle }), this.siteUrlField(), this.framelessField()]
         }]
       }]
     };

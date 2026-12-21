@@ -48,7 +48,7 @@ export default class ProcessMapWebPart extends QmsBaseWebPart<IProcessMapWebPart
           {
             groupName: strings.PropGroupData,
             groupFields: [
-              this.siteUrlField(),
+              this.siteUrlField(), this.framelessField(),
               PropertyPaneTextField('processPageUrl', {
                 label: strings.PropProcessPageUrl,
                 description: strings.PropProcessPageUrlDescription,
