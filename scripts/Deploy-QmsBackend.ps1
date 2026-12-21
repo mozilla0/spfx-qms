@@ -13,13 +13,16 @@
     5. Exchange Online «RBAC for Applications»: Mail.Send nur für das Absenderpostfach
        (bewusst KEINE Mail.Send-Berechtigung in Entra – die gälte für alle Postfächer)
     6. App-Einstellungen und CORS
-    7. Backend bauen, testen und veröffentlichen (lokaler Build, «func publish --no-build»)
+    7. Backend veröffentlichen:
+       - mit fertigem Paket qms-backend.zip (liegt neben dem Script oder -PackagePath): per «az functionapp deployment
+         source config-zip» – dafür braucht es kein Repo, kein Node und keine Functions Core Tools
+       - sonst aus dem Repo (Ordner ../backend): lokal bauen, testen und mit «func publish --no-build» veröffentlichen
 
   Voraussetzungen auf dem ausführenden Rechner:
     - PowerShell 7, Azure CLI («az login» als Global Admin bzw. Application Admin + Contributor auf der Subscription)
     - PnP.PowerShell (Verbindung mit einer eigenen App-Registrierung, die Sites.FullControl.All hat: -PnPClientId)
     - ExchangeOnlineManagement (für Schritt 5, Exchange-Admin)
-    - Node 22 und Azure Functions Core Tools v4 (npm i -g azure-functions-core-tools@4)
+    - nur ohne qms-backend.zip: Node 22 und Azure Functions Core Tools v4 (npm i -g azure-functions-core-tools@4)
 
 .PARAMETER TenantName
   Kurzname des Tenants, z. B. «contoso» für contoso.sharepoint.com.
@@ -63,6 +66,7 @@ param(
     [switch] $SkipExchange,
     [switch] $SkipCode,
     [switch] $OnlyCode,
+    [string] $PackagePath = (Join-Path $PSScriptRoot 'qms-backend.zip'),
     [string] $BackendPath = (Join-Path $PSScriptRoot '..' 'backend'),
     [string] $LogPath = (Join-Path ([System.IO.Path]::GetTempPath()) "deploy-qms-backend-$(Get-Date -Format 'yyyyMMdd-HHmmss').log")
 )
@@ -299,7 +303,15 @@ try {
     }
 
     # --- 7. Code bauen, testen, veröffentlichen ----------------------------------------------------------------
-    if (-not $SkipCode) {
+    if (-not $SkipCode -and (Test-Path $PackagePath)) {
+        $zip = (Resolve-Path $PackagePath).Path
+        if ($PSCmdlet.ShouldProcess($FunctionAppName, "Paket $zip veröffentlichen")) {
+            Invoke-Az @('functionapp', 'deployment', 'source', 'config-zip', '-g', $ResourceGroup, '-n', $FunctionAppName, '--src', $zip) | Out-Null
+            Write-Log "Backend aus $zip veröffentlicht" 'OK'
+        }
+    } elseif (-not $SkipCode -and -not (Test-Path $BackendPath)) {
+        Write-Log "Kein Paket ($PackagePath) und kein Repo-Ordner ($BackendPath) gefunden – Code nicht veröffentlicht." 'WARN'
+    } elseif (-not $SkipCode) {
         Assert-Tool 'npm' 'Node.js 22 installieren.'
         Assert-Tool 'func' 'Azure Functions Core Tools v4 installieren: npm i -g azure-functions-core-tools@4'
         $backend = (Resolve-Path $BackendPath).Path
