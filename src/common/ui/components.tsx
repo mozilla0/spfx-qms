@@ -90,6 +90,7 @@ export const QmsButton: React.FC<IQmsButtonProps> = ({ variant = 'default', icon
   if (href) {
     return (
       <a className={className} href={href} target={target} rel={target === '_blank' ? 'noopener noreferrer' : undefined}
+        data-interception={target === '_blank' ? 'off' : undefined}
         title={title} aria-label={!children ? title : undefined}>{content}</a>
     );
   }

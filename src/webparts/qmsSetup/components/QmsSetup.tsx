@@ -99,7 +99,7 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
                     <QmsIcon name={l.exists && l.missingFields.length === 0 ? 'check' : 'warning'} size={14} />
                   </span>
                   <span className={qms.rowMain}>
-                    <span className={qms.rowTitle}>{l.exists ? <a href={l.url} target="_blank" rel="noopener noreferrer">{l.title.replace(/^QMS /, '')}</a> : l.title.replace(/^QMS /, '')}</span>
+                    <span className={qms.rowTitle}>{l.exists ? <a href={l.url} target="_blank" rel="noopener noreferrer" data-interception="off">{l.title.replace(/^QMS /, '')}</a> : l.title.replace(/^QMS /, '')}</span>
                     <span className={qms.rowMeta}>
                       {!l.exists ? strings.SetupListMissing
                         : l.missingFields.length > 0 ? strings.SetupFieldsMissingCount.replace('{0}', String(l.missingFields.length))

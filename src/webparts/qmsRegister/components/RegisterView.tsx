@@ -439,7 +439,7 @@ const AckReport: React.FC<{ service: QmsService }> = ({ service }) => {
             <div key={r.doc.id} className={styles.ackRow}>
               <div className={styles.ackHead}>
                 <QmsIcon name="document" size={16} />
-                <a className={cx(styles.titleCell, styles.ackTitle)} href={fileOpenUrl(r.doc.serverRelativeUrl, r.doc.extension)} target="_blank" rel="noopener noreferrer">
+                <a className={cx(styles.titleCell, styles.ackTitle)} href={fileOpenUrl(r.doc.serverRelativeUrl, r.doc.extension)} target="_blank" rel="noopener noreferrer" data-interception="off">
                   {r.doc.title || r.doc.name}
                 </a>
                 <QmsChip>v{r.version}</QmsChip>

@@ -38,7 +38,7 @@ const DecisionCard: React.FC<{ approval: IQmsApproval; workflow: QmsWorkflow; on
     <div className={styles.decision}>
       <div className={styles.decisionHead}>
         <QmsChip tone="warning" dot>{approval.target}</QmsChip>
-        <a className={styles.itemTitle} href={approval.itemUrl || '#'} target="_blank" rel="noopener noreferrer">{approval.title}</a>
+        <a className={styles.itemTitle} href={approval.itemUrl || '#'} target="_blank" rel="noopener noreferrer" data-interception="off">{approval.title}</a>
         {approval.version && <QmsChip>v{approval.version}</QmsChip>}
       </div>
       <span className={styles.itemMeta}>
@@ -123,7 +123,7 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
             {d.acksOpen.map(doc => (
               <div key={doc.id} className={styles.item}>
                 <QmsFileBadge extension={doc.extension} />
-                <a className={styles.itemMain} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer"
+                <a className={styles.itemMain} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer" data-interception="off"
                   title={strings.PreviewHint} onClick={e => openPreview(doc, e)}>
                   <span className={styles.itemTitle}>{doc.title || doc.name}</span>
                   <span className={styles.itemMeta}>{[doc.process && doc.process.title, doc.uiVersion && `v${doc.uiVersion}`].filter(Boolean).join(' · ')}</span>
@@ -162,7 +162,7 @@ export const MyTasks: React.FC<IMyTasksProps> = props => {
           <div className={styles.list}>
             {d.myRequests.map(a => (
               <div key={a.id} className={styles.item}>
-                <a className={styles.itemMain} href={a.itemUrl || '#'} target="_blank" rel="noopener noreferrer">
+                <a className={styles.itemMain} href={a.itemUrl || '#'} target="_blank" rel="noopener noreferrer" data-interception="off">
                   <span className={styles.itemTitle}>{a.title}</span>
                   <span className={styles.itemMeta}>{strings.TasksWaitingFor.replace('{0}', a.approvers.map(p => p.title).join(', '))}</span>
                 </a>

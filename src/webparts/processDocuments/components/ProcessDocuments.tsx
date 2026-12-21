@@ -63,7 +63,7 @@ const DocumentRow: React.FC<{
   return (
     <div className={styles.docItem}>
       <div className={styles.docLine}>
-        <a className={styles.docLink} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer"
+        <a className={styles.docLink} href={fileOpenUrl(doc.serverRelativeUrl, doc.extension)} target="_blank" rel="noopener noreferrer" data-interception="off"
           title={strings.PreviewHint} onClick={e => onPreview(doc, e)}>
           <QmsFileBadge extension={doc.extension} />
           <span className={styles.rowMain}>
