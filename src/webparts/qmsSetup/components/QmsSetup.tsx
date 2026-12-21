@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { QmsService } from '../../../common/QmsService';
+import { IQmsSetupInfo, QmsService } from '../../../common/QmsService';
+import { SetupNotice, setupOutdated } from '../../../common/ui/SetupNotice';
 import { IQmsListStatus, QmsCategoryMode, QmsLogLevel, QmsProvisioner } from '../../../common/QmsProvisioner';
 import { QMS_TERMGROUP_NAME, QMS_TERMSET_NAME } from '../../../common/qmsSchema';
 import {
-  cx, errorMessage, qmsStyles as qms, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, useAsync
+  cx, errorMessage, formatDate, qmsStyles as qms, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSkeleton, useAsync
 } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './QmsSetup.module.scss';
@@ -36,6 +37,7 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
   const [mapUrl, setMapUrl] = React.useState<string | undefined>(undefined);
   const [confirmRemove, setConfirmRemove] = React.useState<boolean>(false);
   const demo = useAsync<boolean>(() => provisioner.hasSampleData(), [provisioner]);
+  const setupInfo = useAsync<IQmsSetupInfo | undefined>(() => service.getSetupInfo(true), [service]);
 
   const write = (message: string, level: QmsLogLevel = 'info'): void => {
     const time: string = new Date().toLocaleTimeString('de-CH');
@@ -53,6 +55,7 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
       setConfirmRemove(false);
       status.reload();
       demo.reload();
+      setupInfo.reload();
     }
   };
 
@@ -79,6 +82,22 @@ export const QmsSetup: React.FC<IQmsSetupProps> = props => {
       actions={ready ? <QmsChip tone="success" dot>{strings.SetupReady}</QmsChip> : <QmsChip tone="warning" dot>{strings.SetupIncomplete}</QmsChip>}
     >
       {!!status.error && <QmsError error={status.error} onRetry={status.reload} />}
+
+      <div className={qms.versionRow}>
+        <QmsChip tone="primary">{t('Paket')} {QmsService.packageVersion || '–'}</QmsChip>
+        {setupInfo.data
+          ? <QmsChip tone={setupOutdated(setupInfo.data) ? 'warning' : 'success'} dot>
+            {t('Einrichtung')} {setupInfo.data.version} · {formatDate(new Date(setupInfo.data.date))}{setupInfo.data.user ? ` · ${setupInfo.data.user}` : ''}
+          </QmsChip>
+          : !setupInfo.loading && <QmsChip tone="warning" dot>{t('Einrichtung')}: {t('kein Stand gespeichert')}</QmsChip>}
+      </div>
+      {!setupInfo.loading && setupOutdated(setupInfo.data) && (
+        <SetupNotice info={setupInfo.data} action={
+          <QmsButton variant="primary" icon={busy === 'provision' ? 'refresh' : 'settings'} disabled={!!busy}
+            onClick={() => run('provision', () => provisioner.provision({ categoryMode: existingMode || mode, termSetId, termGroupName: groupName, termSetName: setName }, write))}>
+            {t('Einrichtung aktualisieren')}
+          </QmsButton>} />
+      )}
 
       <div className={qms.sectionLabel}>{strings.SetupStep1}</div>
       {(['qms', 'workflow', 'isms'] as const).map(area => {

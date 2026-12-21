@@ -183,6 +183,10 @@ Interne Spaltennamen sind mit `Qms` präfixiert und haben fixe IDs – keine Kol
 - **QMS Risiken** zusätzlich: Art (Risiko/Chance) und Prozess – so zeigt jede Prozessseite ihre Chancen und Risiken
 - **QMS Freigaben** (mit Stufe Prüfung/Freigabe), **QMS Lesebestätigungen** und die ISMS-Register; alle Listen versioniert
 - **Einstellungen** in `SiteAssets/qms-settings.json` (Freigabestufen, Dokumentnummern, Wasserzeichen)
+- **Einrichtungsstand** in `SiteAssets/qms-setup.json` (Paketversion, Datum, Person der letzten Einrichtung).
+  «QMS Einrichtung» zeigt Paket- und Einrichtungsversion an und schlägt «Einrichtung aktualisieren» vor, sobald sie
+  voneinander abweichen; im Bearbeitungsmodus zeigen das auch alle anderen QMS-Webparts. Fehlt nach einem Update eine
+  Spalte, blenden die Register sie aus und weisen darauf hin, statt mit einem Fehler abzubrechen.
 
 ## Build & Deployment
 

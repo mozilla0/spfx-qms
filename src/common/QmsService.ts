@@ -41,6 +41,26 @@ interface ICacheEntry {
 const CACHE_TTL_MS: number = 60 * 1000;
 const cache: Map<string, ICacheEntry> = new Map<string, ICacheEntry>();
 const themeListeners: (() => void)[] = [];
+const missingByList: Map<string, string[]> = new Map<string, string[]>();
+
+export const QMS_SETUP_FILE_NAME: string = 'qms-setup.json';
+
+export interface IQmsSetupInfo {
+  /** Paketversion, mit der die Einrichtung zuletzt lief. */
+  version: string;
+  date: string;
+  user?: string;
+}
+
+/** Name einer fehlenden Spalte aus einer SharePoint-Fehlermeldung («… 'QmsRiskType' …»). */
+function missingFieldOf(e: unknown): string | undefined {
+  const text: string = e instanceof Error ? e.message : String(e);
+  if (!/\b400\b|does not exist|nicht vorhanden|n'existe pas|non esiste/i.test(text)) {
+    return undefined;
+  }
+  const m: RegExpMatchArray | null = text.match(/'(Qms\w+)'/);
+  return m ? m[1] : undefined;
+}
 
 interface ITermLabel { name: string; languageTag: string; isDefault: boolean; }
 interface ITermProperty { key: string; value: string; }
@@ -339,9 +359,59 @@ export class QmsService {
   }
 
   /** Generische Abfrage eines Registers (Felder/Expands vom Aufrufer). */
+  /**
+   * Einträge einer Liste. Fehlt eine Spalte (Einrichtung älter als das Paket), wird sie weggelassen
+   * und die Abfrage wiederholt; die fehlenden Spalten liefert missingFields().
+   */
   public getRegisterItems(key: QmsListKey, select: string[], expand: string[], force?: boolean): Promise<RawItem[]> {
-    return this._cached(`register:${key}`, force, () =>
-      this._sp.web.getList(this.listUrl(key)).items.select(...select).expand(...expand).top(5000)());
+    return this._cached(`register:${key}:${select.join(',')}`, force, async () => {
+      let sel: string[] = select.slice();
+      let exp: string[] = expand.slice();
+      const missing: string[] = [];
+      for (let attempt = 0; attempt < 15; attempt++) {
+        try {
+          const items: RawItem[] = await this._sp.web.getList(this.listUrl(key)).items.select(...sel).expand(...exp).top(5000)();
+          missingByList.set(`${this.webAbsoluteUrl}|${key}`, missing);
+          return items;
+        } catch (e) {
+          const field: string | undefined = missingFieldOf(e);
+          if (!field || missing.indexOf(field) >= 0) {
+            throw e;
+          }
+          missing.push(field);
+          sel = sel.filter(f => f !== field && f.indexOf(`${field}/`) !== 0);
+          exp = exp.filter(f => f !== field);
+        }
+      }
+      throw new Error(`Zu viele fehlende Spalten in ${key}.`);
+    });
+  }
+
+  /** Spalten, die bei der letzten Abfrage einer Liste gefehlt haben. */
+  public missingFields(key: QmsListKey): string[] {
+    return missingByList.get(`${this.webAbsoluteUrl}|${key}`) || [];
+  }
+
+  /** Version des installierten Pakets (aus dem Webpart-Manifest). */
+  public static packageVersion: string = '';
+
+  /** Zuletzt gespeicherter Einrichtungsstand (SiteAssets/qms-setup.json). */
+  public getSetupInfo(force?: boolean): Promise<IQmsSetupInfo | undefined> {
+    return this._cached('setupinfo', force, async () => {
+      try {
+        const url: string = `${this.webServerRelativeUrl.replace(/\/$/, '')}/SiteAssets/${QMS_SETUP_FILE_NAME}`;
+        const json: IQmsSetupInfo = await this._sp.web.getFileByServerRelativePath(url).getJSON();
+        return json && json.version ? json : undefined;
+      } catch {
+        return undefined;
+      }
+    });
+  }
+
+  public async saveSetupInfo(info: IQmsSetupInfo): Promise<void> {
+    const assets = await this._sp.web.lists.ensureSiteAssetsLibrary();
+    await assets.rootFolder.files.addUsingPath(QMS_SETUP_FILE_NAME, JSON.stringify(info, undefined, 2), { Overwrite: true });
+    cache.delete(`${this.webAbsoluteUrl}|setupinfo`);
   }
 
   /** Versand über Microsoft Graph (/me/sendMail). Liefert false, wenn die Berechtigung fehlt. */

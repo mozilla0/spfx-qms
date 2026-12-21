@@ -11,6 +11,10 @@ export interface IQmsSetupWebPartProps extends IQmsBaseWebPartProps {
 }
 
 export default class QmsSetupWebPart extends QmsBaseWebPart<IQmsSetupWebPartProps> {
+  protected get showSetupNotice(): boolean {
+    return false;
+  }
+
   private _provisioner: QmsProvisioner | undefined;
 
   protected renderContent(): React.ReactElement {

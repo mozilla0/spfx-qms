@@ -115,8 +115,14 @@ export class QmsProvisioner {
       }
     }
     await this._ensureSoaControls(log);
+    try {
+      const me = await this._svc.getCurrentUser();
+      await this._svc.saveSetupInfo({ version: QmsService.packageVersion, date: new Date().toISOString(), user: me.title });
+    } catch {
+      log('Einrichtungsstand konnte nicht gespeichert werden (SiteAssets).', 'warning');
+    }
     QmsService.clearCache();
-    log('Einrichtung abgeschlossen.', 'success');
+    log(`Einrichtung abgeschlossen (Version ${QmsService.packageVersion}).`, 'success');
   }
 
   /** Legt den Demodatensatz an (Code wird erst bei Bedarf nachgeladen). */

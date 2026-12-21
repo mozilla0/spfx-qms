@@ -8,6 +8,8 @@ import { QmsService } from './QmsService';
 import styles from './ui/Qms.module.scss';
 import { applyTokens, clearTokens, deriveTokens, ensureFontStylesheet, IQmsThemeFile, isDarkColor } from './theme';
 import { setQmsLanguage } from './i18n';
+import { IQmsSetupInfo } from './QmsService';
+import { SetupNotice, setupOutdated } from './ui/SetupNotice';
 import * as strings from 'QmsStrings';
 
 export interface IQmsBaseWebPartProps {
@@ -27,12 +29,19 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
   private _themeFile: IQmsThemeFile | undefined;
   private _unsubscribeTheme: (() => void) | undefined;
   private _dark: boolean = false;
+  private _setupInfo: IQmsSetupInfo | undefined;
+  private _setupChecked: boolean = false;
+  /** Hinweis «Einrichtung aktualisieren» im Bearbeitungsmodus (die Einrichtung zeigt ihn selbst). */
+  protected get showSetupNotice(): boolean {
+    return true;
+  }
 
   protected abstract renderContent(): React.ReactElement;
 
   protected async onInit(): Promise<void> {
     await super.onInit();
     setQmsLanguage(this.context.pageContext.cultureInfo.currentUICultureName);
+    QmsService.packageVersion = this.manifest.version;
     this.service = new QmsService(this.context, this.properties.siteUrl);
     this._themeProvider = this.context.serviceScope.consume(ThemeProvider.serviceKey);
     this._siteTheme = this._themeProvider.tryGetTheme();
@@ -45,6 +54,12 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
     this._unsubscribeTheme = QmsService.onThemeChanged(() => { this._loadThemeFile(true).catch(() => undefined); });
     // Eigenes Farbschema der Site laden; bis dahin gilt das Site-Theme.
     await this._loadThemeFile(false);
+    // Einrichtungsstand prüfen (nur für den Hinweis im Bearbeitungsmodus, blockiert nicht)
+    this.service.getSetupInfo().then(info => {
+      this._setupInfo = info;
+      this._setupChecked = true;
+      if (this._root && this.isEditMode) { this.render(); }
+    }).catch(() => undefined);
   }
 
   private async _loadThemeFile(force: boolean): Promise<void> {
@@ -70,7 +85,8 @@ export abstract class QmsBaseWebPart<P extends IQmsBaseWebPartProps> extends Bas
     if (this.properties.frameless) {
       classes.push(styles.frameless);
     }
-    this._root.render(<div className={classes.join(' ')}>{this.renderContent()}</div>);
+    const notice: boolean = this.isEditMode && this.showSetupNotice && this._setupChecked && setupOutdated(this._setupInfo);
+    this._root.render(<div className={classes.join(' ')}>{notice && <SetupNotice info={this._setupInfo} />}{this.renderContent()}</div>);
   }
 
   protected get isEditMode(): boolean {

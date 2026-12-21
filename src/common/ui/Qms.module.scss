@@ -467,3 +467,13 @@ a.button_primary:visited { color: var(--qms-on-primary); text-decoration: none; 
   text-decoration: none !important;
   &:hover .rowTitle { color: var(--qms-primary); }
 }
+
+.updateNotice {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 14px; padding: 12px 14px; border-radius: 12px;
+  background: var(--qms-warning-bg); color: var(--qms-warning); border: 1px solid var(--qms-warning-line, transparent);
+  font-size: 13px; line-height: 1.5;
+  > svg { flex: 0 0 auto; }
+}
+.updateNoticeText { flex: 1; min-width: 240px; strong { display: block; } }
+.versionRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 12.5px; color: var(--qms-muted); }

@@ -7,7 +7,7 @@ import {
 import { ackStatistics } from '../../../common/qmsTasks';
 import { fileOpenUrl } from '../../../common/links';
 import {
-  cx, errorMessage, formatDate, initials, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSearchBox, QmsSkeleton, QmsTone, useAsync
+  cx, errorMessage, formatDate, initials, qmsStyles, QmsButton, QmsCard, QmsChip, QmsEmpty, QmsError, QmsSearchBox, QmsSkeleton, QmsTone, useAsync
 } from '../../../common/ui/components';
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import styles from './RegisterView.module.scss';
@@ -359,6 +359,12 @@ const RegisterTable: React.FC<{ def: IRegisterDef; service: QmsService; initialF
           onClose={() => setForm(undefined)} onSaved={() => { setForm(undefined); setForce(f => f + 1); }} />
       )}
       <p className={styles.lead}>{t(def.description)}</p>
+      {data.data && service.missingFields(def.key).length > 0 && (
+        <div className={cx(qmsStyles.inlineMessage, qmsStyles.inlineMessageError)} style={{ marginBottom: 12 }} role="status">
+          {t('Einige Spalten fehlen noch ({0}) und werden ausgeblendet. Bitte in «QMS Einrichtung» «Einrichtung aktualisieren» ausführen.')
+            .replace('{0}', service.missingFields(def.key).join(', '))}
+        </div>
+      )}
 
       {data.loading && !data.data && <QmsSkeleton blocks={2} lines={3} />}
       {!!data.error && <QmsError error={new Error(`${errorMessage(data.error)} ${strings.RegisterMissingHint}`)} onRetry={data.reload} />}
