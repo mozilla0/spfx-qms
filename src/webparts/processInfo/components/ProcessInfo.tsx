@@ -10,6 +10,7 @@ import { useProcess } from '../../../common/useProcess';
 import { processUrl, withParam } from '../../../common/links';
 import { ApprovalPanel } from '../../../common/ui/ApprovalPanel';
 import { QmsWorkflow } from '../../../common/QmsWorkflow';
+import { RecordForm } from '../../../common/ui/RecordForm';
 import styles from './ProcessInfo.module.scss';
 import * as strings from 'QmsStrings';
 
@@ -30,6 +31,8 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
   const workflow: QmsWorkflow = React.useMemo(() => new QmsWorkflow(service), [service]);
   const landscape = useAsync<IQmsLandscape>(() => service.getLandscape(), [service]);
   const roles = useAsync<IQmsRole[]>(() => (props.showRoleOwners ? service.getRoles() : Promise.resolve([])), [service, props.showRoleOwners]);
+  const [editing, setEditing] = React.useState<boolean>(false);
+  const anchorRef = React.useRef<HTMLDivElement>(null);
 
   if (loading && !process) {
     return <QmsCard icon="process"><QmsSkeleton lines={4} /></QmsCard>;
@@ -57,6 +60,7 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
   );
 
   return (
+    <div ref={anchorRef}>
     <QmsCard
       icon="process"
       title={process.title}
@@ -64,7 +68,7 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
       actions={<>
         {process.status && <QmsChip tone={statusTone(process.status)} dot>{process.status}</QmsChip>}
         {process.version && <QmsChip>{strings.InfoVersionShort} {process.version}</QmsChip>}
-        <QmsButton variant="subtle" icon="edit" href={service.editFormUrl('processes', process.id)}>{strings.Edit}</QmsButton>
+        <QmsButton variant="subtle" icon="edit" onClick={() => setEditing(true)}>{strings.Edit}</QmsButton>
       </>}
     >
       {process.description && <p className={styles.lead}>{process.description}</p>}
@@ -133,6 +137,12 @@ export const ProcessInfo: React.FC<IProcessInfoProps> = props => {
           tasksPageUrl={props.tasksPageUrl} onChanged={() => { service.invalidate('landscape'); reload(); }} />
       )}
     </QmsCard>
+      {editing && (
+        <RecordForm service={service} listKey="processes" itemId={process.id} anchor={anchorRef}
+          onClose={() => setEditing(false)}
+          onSaved={() => { setEditing(false); QmsService.clearCache(); reload(); landscape.reload(); }} />
+      )}
+    </div>
   );
 };
 

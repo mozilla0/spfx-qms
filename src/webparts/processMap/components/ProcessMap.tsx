@@ -7,6 +7,7 @@ import {
 import { QmsIcon } from '../../../common/ui/QmsIcon';
 import { processUrl } from '../../../common/links';
 import styles from './ProcessMap.module.scss';
+import { RecordForm } from '../../../common/ui/RecordForm';
 import * as strings from 'QmsStrings';
 
 export interface IProcessMapProps {
@@ -58,6 +59,8 @@ const ProcessGrid: React.FC<{
 export const ProcessMap: React.FC<IProcessMapProps> = props => {
   const { service } = props;
   const { data, error, loading, reload } = useAsync<IQmsLandscape>(() => service.getLandscape(), [service]);
+  const [editGroup, setEditGroup] = React.useState<number | undefined>(undefined);
+  const formAnchor = React.useRef<HTMLDivElement>(null);
   const [selectedId, setSelectedId] = React.useState<number | undefined>(props.initialGroupId);
   const [query, setQuery] = React.useState<string>('');
 
@@ -93,6 +96,7 @@ export const ProcessMap: React.FC<IProcessMapProps> = props => {
   const totalProcesses: number = data ? data.processes.length : 0;
 
   return (
+    <div ref={formAnchor}>
     <QmsCard
       icon="map"
       title={props.title || strings.MapTitle}
@@ -161,7 +165,7 @@ export const ProcessMap: React.FC<IProcessMapProps> = props => {
                 {categoryLabel(data, selectedGroup) && <QmsChip tone="primary">{categoryLabel(data, selectedGroup)}</QmsChip>}
                 {selectedGroup.role && <QmsChip><QmsIcon name="users" size={13} />{selectedGroup.role.title}</QmsChip>}
                 <span className={styles.detailSpacer} />
-                {props.isEditMode && <QmsButton variant="subtle" icon="edit" href={service.editFormUrl('groups', selectedGroup.id)}>{strings.Edit}</QmsButton>}
+                {props.isEditMode && <QmsButton variant="subtle" icon="edit" onClick={() => setEditGroup(selectedGroup.id)}>{strings.Edit}</QmsButton>}
                 <QmsButton variant="subtle" icon="close" title={strings.Close} onClick={() => select(selectedGroup.id)} />
               </div>
               {selectedGroup.description && <p className={styles.detailText}>{selectedGroup.description}</p>}
@@ -183,6 +187,12 @@ export const ProcessMap: React.FC<IProcessMapProps> = props => {
         </>
       )}
     </QmsCard>
+      {editGroup !== undefined && (
+        <RecordForm service={service} listKey="groups" itemId={editGroup} anchor={formAnchor}
+          onClose={() => setEditGroup(undefined)}
+          onSaved={() => { setEditGroup(undefined); QmsService.clearCache(); reload(); }} />
+      )}
+    </div>
   );
 };
 
