@@ -3,7 +3,8 @@
   "solution": {
     "name": "QMS Prozesslandkarte",
     "id": "28f373fc-eca9-4ac5-b7f7-18be4a72d20a",
-    "version": "2.0.3.0",
+    "version": "2.0.4.0",
+    "iconPath": "images/qms-icon.png",
     "includeClientSideAssets": true,
     "skipFeatureDeployment": true,
     "developer": {
@@ -15,21 +16,24 @@
     },
     "metadata": {
       "shortDescription": {
-        "default": "QMS mit Prozesslandkarte und BPMN-Viewer"
+        "default": "QMS und ISMS für SharePoint: Prozesslandkarte, BPMN, Freigaben, Register"
       },
       "longDescription": {
-        "default": "Qualit\u00e4ts- und Informationssicherheits-Managementsystem f\u00fcr SharePoint: Prozesslandkarte, BPMN-Diagramme aus SVG, Dokumentenlenkung mit Freigabe-Workflow (Vier-Augen-Prinzip), Wiedervorlage, Lesebest\u00e4tigungen sowie ISMS-Register (Risiken, Anwendbarkeitserkl\u00e4rung, Massnahmen, Audits, Management-Reviews, Informationswerte, Lieferanten, Sicherheitsvorf\u00e4lle, rechtliche Anforderungen, Schulungen) \u2013 ohne Abh\u00e4ngigkeit vom Suchindex."
+        "default": "Qualitäts- und Informationssicherheits-Managementsystem für SharePoint: Prozesslandkarte, BPMN-Diagramme aus SVG, Dokumentenlenkung mit Freigabe-Workflow (Vier-Augen-Prinzip), Wiedervorlage, Lesebestätigungen sowie ISMS-Register (Risiken, Anwendbarkeitserklärung, Massnahmen, Audits, Management-Reviews, Informationswerte, Lieferanten, Sicherheitsvorfälle, rechtliche Anforderungen, Schulungen) – ohne Abhängigkeit vom Suchindex."
       },
       "screenshotPaths": [],
       "videoUrl": "",
-      "categories": []
+      "categories": [
+        "Productivity",
+        "Content management"
+      ]
     },
     "features": [
       {
         "title": "QMS Prozesslandkarte",
-        "description": "Webparts des QMS (Prozesslandkarte, BPMN-Viewer, Prozessseite, Einrichtung)",
+        "description": "Webparts des QMS (Prozesslandkarte, BPMN-Viewer, Prozessseite, Dokumente, Cockpit, Aufgaben, Register, Einrichtung)",
         "id": "29fed8f8-1498-4c40-92f2-3694909ca951",
-        "version": "2.0.3.0"
+        "version": "2.0.4.0"
       }
     ],
     "webApiPermissionRequests": [
@@ -37,8 +41,7 @@
         "resource": "Microsoft Graph",
         "scope": "Mail.Send"
       }
-    ],
-    "iconPath": "images/qms-icon.png"
+    ]
   },
   "paths": {
     "zippedPackage": "solution/qms-spfx.sppkg"
